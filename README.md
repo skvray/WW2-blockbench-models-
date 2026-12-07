@@ -86,3 +86,16 @@ You can also edit the `.bbmodel` files directly in Blockbench. Re-running the ge
 ## Accuracy notes
 
 Dimensions are based on published figures for each vehicle (hull length, width, height, wheel and track sizes, gun lengths), simplified to blocky, cube-based geometry. Unit markings (turret numbers 421, 211, 213) are generic placeholders, not specific historical vehicles.
+
+## License
+
+Copyright (C) 2026 skvray
+
+These models, textures, previews and scripts are free software: you can
+redistribute them and/or modify them under the terms of the GNU General
+Public License as published by the Free Software Foundation, either
+version 3 of the License, or (at your option) any later version.
+
+They are distributed in the hope that they will be useful, but WITHOUT ANY
+WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+FOR A PARTICULAR PURPOSE. See the [LICENSE](LICENSE) file for details.
