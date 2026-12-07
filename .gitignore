@@ -1,0 +1,19 @@
+# Python leftovers (created when you run the scripts in tools/)
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+
+# Blockbench backup / temp files
+*.bbmodel~
+*.bbmodel.bak
+
+# Operating system junk
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editor settings
+.vscode/
+.idea/
