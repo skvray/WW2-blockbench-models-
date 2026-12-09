@@ -56,9 +56,11 @@ FACE_CORNERS = {
 
 def load(path):
     data = json.load(open(path))
-    tex = data["textures"][0]
-    img = Image.open(io.BytesIO(base64.b64decode(tex["source"].split(",", 1)[1]))).convert("RGBA")
-    tw, th = tex.get("uv_width", img.width), tex.get("uv_height", img.height)
+    texs = []
+    for tex in data["textures"]:
+        img = Image.open(io.BytesIO(base64.b64decode(tex["source"].split(",", 1)[1]))).convert("RGBA")
+        tw, th = tex.get("uv_width", img.width), tex.get("uv_height", img.height)
+        texs.append((np.asarray(img).astype(np.float32), (img.width / tw, img.height / th)))
     els = {e["uuid"]: e for e in data["elements"]}
     tris = []  # (3x3 world pts, 3x2 uv)
 
@@ -74,8 +76,9 @@ def load(path):
                 c.append((Me @ p)[:3])
             u1, v1, u2, v2 = face["uv"]
             uv = [(u1, v1), (u2, v1), (u1, v2), (u2, v2)]
-            tris.append((np.array([c[0], c[1], c[2]]), np.array([uv[0], uv[1], uv[2]])))
-            tris.append((np.array([c[1], c[3], c[2]]), np.array([uv[1], uv[3], uv[2]])))
+            ti = face["texture"]
+            tris.append((np.array([c[0], c[1], c[2]]), np.array([uv[0], uv[1], uv[2]]), ti))
+            tris.append((np.array([c[1], c[3], c[2]]), np.array([uv[1], uv[3], uv[2]]), ti))
 
     def walk(items, M):
         for it in items:
@@ -84,12 +87,10 @@ def load(path):
             else:
                 walk(it.get("children", []), M @ affine(it["origin"], it.get("rotation")))
     walk(data["outliner"], np.eye(4))
-    tex_arr = np.asarray(img).astype(np.float32)
-    sx, sy = img.width / tw, img.height / th
-    return tris, tex_arr, (sx, sy), data
+    return tris, texs, None, data
 
 
-def render(tris, tex, tscale, yaw, pitch, W, H, ss=2, light=(-0.45, 0.8, -0.4)):
+def render(tris, texs, _unused, yaw, pitch, W, H, ss=2, light=(-0.45, 0.8, -0.4)):
     W2, H2 = W * ss, H * ss
     cam = rx(pitch) @ ry(-yaw)  # world -> view (looking down -z in view space)
     pts = np.array([t[0] for t in tris]).reshape(-1, 3)
@@ -103,8 +104,9 @@ def render(tris, tex, tscale, yaw, pitch, W, H, ss=2, light=(-0.45, 0.8, -0.4)):
     g = np.linspace(0, 1, H2)[:, None, None]
     col[:] = (1 - g) * np.array([206, 212, 218]) + g * np.array([150, 156, 164])
     L = np.array(light, float); L /= np.linalg.norm(L)
-    th_, tw_ = tex.shape[0], tex.shape[1]
-    for P, UV in tris:
+    for P, UV, ti in tris:
+        tex, tscale = texs[ti]
+        th_, tw_ = tex.shape[0], tex.shape[1]
         n = np.cross(P[1] - P[0], P[2] - P[0])
         nn = np.linalg.norm(n)
         if nn < 1e-9:

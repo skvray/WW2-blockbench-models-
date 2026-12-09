@@ -355,6 +355,10 @@ def make_texture(palette, seed, decals):
     for key in ("decal_a", "decal_b", "decal_c"):
         kind, number = decals.get(key, ("white_band", ""))
         put(key, _decal(kind, number))
+    # the CLEAR pseudo-material samples the top-left texel of decal_a: keep it transparent
+    # whatever decal is drawn there (a white_band would otherwise make it opaque)
+    cx, cy = swatch_origin("decal_a")
+    tex[cy, cx, 3] = 0
 
     img = Image.fromarray(np.clip(tex, 0, 255).astype(np.uint8), "RGBA")
     return img
@@ -389,6 +393,26 @@ class Model:
         self.root = []
         self.group_names = set()
         self.elements = []
+        self.painted_groups = []
+        self.flat_tops = set()
+        self._paint_uv = {}
+
+    def paint(self, group):
+        """Give every cube under `group` individually painted panel faces (second texture)."""
+        self.painted_groups.append(group)
+
+    def _painted_cubes(self):
+        out = []
+
+        def walk(g):
+            for ch in g.children:
+                if isinstance(ch, Group):
+                    walk(ch)
+                else:
+                    out.append(ch)
+        for g in self.painted_groups:
+            walk(g)
+        return out
 
     # deterministic uuids keep regenerated files diff-friendly in git
     def _uuid(self, tag):
@@ -575,7 +599,27 @@ class Model:
         v0 = min(round(oy + dv), math.floor(oy + SW - vh))
         return [r6(u0), r6(v0), r6(u0 + uw), r6(v0 + vh)]
 
-    def to_json(self, tex_png_b64, tex_name):
+    @staticmethod
+    def _tex_entry(name, size, uid, b64, tid):
+        return {
+            "path": "", "name": name, "folder": "", "namespace": "", "id": str(tid),
+            "group": "", "width": size, "height": size, "uv_width": size, "uv_height": size,
+            "particle": False, "use_as_default": False, "layers_enabled": False,
+            "sync_to_project": "", "render_mode": "default", "render_sides": "auto",
+            "pbr_channel": "color", "frame_time": 1, "frame_order_type": "loop",
+            "frame_order": "", "frame_interpolate": False, "visible": True,
+            "internal": True, "saved": False, "uuid": uid,
+            "relative_path": f"../../textures/{name}",
+            "source": "data:image/png;base64," + b64,
+        }
+
+    def _face_json(self, c, f, m):
+        key = (c.uuid, f)
+        if key in self._paint_uv:
+            return {"uv": self._paint_uv[key], "texture": 1}
+        return {"uv": self._face_uv(c, f, m), "texture": 0}
+
+    def to_json(self, tex_png_b64, tex_name, extra=None):
         elements = []
         for c in self.elements:
             e = {
@@ -587,7 +631,7 @@ class Model:
             }
             if c.rotation:
                 e["rotation"] = [r6(v) for v in c.rotation]
-            e["faces"] = {f: {"uv": self._face_uv(c, f, m), "texture": 0} for f, m in c.faces.items()}
+            e["faces"] = {f: self._face_json(c, f, m) for f, m in c.faces.items()}
             e["type"] = "cube"
             e["uuid"] = c.uuid
             elements.append(e)
@@ -617,17 +661,8 @@ class Model:
             "resolution": {"width": TEX, "height": TEX},
             "elements": elements,
             "outliner": root_children,
-            "textures": [{
-                "path": "", "name": tex_name, "folder": "", "namespace": "", "id": "0",
-                "group": "", "width": TEX, "height": TEX, "uv_width": TEX, "uv_height": TEX,
-                "particle": False, "use_as_default": False, "layers_enabled": False,
-                "sync_to_project": "", "render_mode": "default", "render_sides": "auto",
-                "pbr_channel": "color", "frame_time": 1, "frame_order_type": "loop",
-                "frame_order": "", "frame_interpolate": False, "visible": True,
-                "internal": True, "saved": False, "uuid": self._uuid("tex"),
-                "relative_path": f"../../textures/{tex_name}",
-                "source": "data:image/png;base64," + tex_png_b64,
-            }],
+            "textures": [self._tex_entry(tex_name, TEX, self._uuid("tex"), tex_png_b64, 0)] + (
+                [self._tex_entry(extra[0], extra[1], self._uuid("tex2"), extra[2], 1)] if extra else []),
         }
 
     def save(self, bbmodel_path, texture_path):
@@ -636,7 +671,16 @@ class Model:
         img.save(buf, "PNG", optimize=True)
         img.save(texture_path, "PNG", optimize=True)
         b64 = base64.b64encode(buf.getvalue()).decode()
-        data = self.to_json(b64, texture_path.split("/")[-1])
+        extra = None
+        if self.painted_groups:
+            from paint import paint_faces
+            pimg, self._paint_uv = paint_faces(self, self._painted_cubes(), img, PALETTES[self.palette], self.seed)
+            ppath = texture_path[:-4] + "_panels.png"
+            pimg.save(ppath, "PNG", optimize=True)
+            pbuf = io.BytesIO()
+            pimg.save(pbuf, "PNG", optimize=True)
+            extra = (ppath.split("/")[-1], pimg.width, base64.b64encode(pbuf.getvalue()).decode())
+        data = self.to_json(b64, texture_path.split("/")[-1], extra)
         with open(bbmodel_path, "w") as f:
             json.dump(data, f, separators=(",", ":"))
         return len(self.elements), len(self.group_names)

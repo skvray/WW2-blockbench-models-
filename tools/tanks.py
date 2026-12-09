@@ -1,5 +1,6 @@
 """WW2 tank models. Each build_* function returns a bbgen.Model. 16 units = 1 m, front = -Z."""
 from bbgen import Model
+from turrets import turret_sherman, turret_panzer4, turret_tiger, turret_t34_85
 from parts import (SIDES, road_wheel, sprocket, idler, roller, tracks, fill_under_slope, barrel,
                    muzzle_brake, muzzle_face, seat, jerrycan, shovel, axe, tow_cable)
 
@@ -140,70 +141,7 @@ def build_sherman():
         m.decal(hull, "star_hull", (s * W, 24.8, 31.0), (8.6, 8.6), face, "decal_a")
     m.decal(hull, "star_deck", (0, 30.7, 34.0), (10.0, 10.0), "up", "decal_a")
 
-    # ---------------- turret ----------------
-    tz = -5.0
-    R = 42.4  # turret roof height
-    tur = m.group("turret", (0, 30.0, tz), root)
-    m.disc(tur, "turret_ring", (0, 30.4, tz), 28.0, 0.8, "y", "paint_dk")
-    m.rrect(tur, "turret_cast", 0, tz + 1.6, 27.4, 32.6, 30.8, 34.8, 6.5, "paint")
-    m.rrect(tur, "turret_cast", 0, tz + 2.2, 26.8, 34.6, 34.8, 39.4, 8.0, "paint")
-    m.rrect(tur, "turret_cast", 0, tz + 2.2, 23.6, 30.4, 39.4, R, 8.0, "paint")
-    m.box(tur, "turret_roof", (-10.0, R - 0.4, tz - 9.5), (10.0, R + 0.3, tz + 12.5), "paint_dk")
-    front = tz + 1.6 - 16.3
-    # gun shield rotor (fixed part of the mount) on the turret front
-    m.box(tur, "rotor_shield", (-8.6, 32.0, front - 1.2), (8.6, 40.4, front + 1.0), "paint")
-    # applique cheek armour (right front)
-    m.slab_xz(tur, "cheek_applique", (10.8, front + 3.5), (13.6, front + 12.0), 32.0, 39.0, 1.2, "paint_lt")
-    # commander's vision cupola (right rear) with its hatch
-    cx, cz = 6.2, tz + 8.0
-    m.disc(tur, "cupola_base", (cx, R + 0.8, cz), 9.6, 1.6, "y", "paint")
-    m.disc(tur, "cupola_vision", (cx, R + 2.2, cz), 9.0, 1.2, "y", "glass")
-    m.disc(tur, "cupola_top", (cx, R + 3.2, cz), 9.6, 0.8, "y", "paint")
-    hat = m.group("hatch_commander", (cx, R + 3.6, cz + 3.5), tur)
-    m.disc(hat, "hatch", (cx, R + 3.85, cz), 7.0, 0.5, "y", "paint_lt")
-    m.box(hat, "hatch_handle", (cx - 1.0, R + 4.1, cz - 0.4), (cx + 1.0, R + 4.5, cz + 0.4), "steel")
-    # loader's oval hatch (left)
-    lh = m.group("hatch_loader", (-6.0, R + 0.3, tz + 10.5), tur)
-    m.box(lh, "hatch", (-9.2, R + 0.3, tz + 3.0), (-2.8, R + 0.9, tz + 10.5), "paint", faces={"up": "hatch"})
-    # periscopes, ventilator, lifting rings, pistol port, aerial base
-    for x, z in ((-6.5, tz - 5.0), (3.0, tz - 6.0)):
-        m.box(tur, "periscope", (x - 1.4, R + 0.2, z - 0.8), (x + 1.4, R + 1.6, z + 0.8), "steel",
-              faces={"north": "glass"})
-        m.box(tur, "periscope_guard", (x - 1.9, R + 0.2, z - 1.6), (x + 1.9, R + 2.0, z - 1.2), "steel")
-    m.disc(tur, "ventilator", (0.5, R + 0.7, tz + 9.5), 2.6, 1.2, "y", "paint_dk", q=2)
-    for x, z in ((-10.5, tz - 2.0), (10.5, tz - 2.0), (0.0, tz + 17.4)):
-        m.box(tur, "lifting_ring", (x - 0.6, R - 1.4, z - 0.6), (x + 0.6, R + 0.8, z + 0.6), "steel")
-    m.disc(tur, "pistol_port", (-13.2, 36.8, tz + 5.0), 2.6, 1.0, "x", "paint_dk", q=2)
-    m.box(tur, "aerial_base", (-2.0, 39.6, tz + 17.6), (0.0, R, tz + 19.0), "steel")
-    m.box(tur, "aerial", (-1.2, R, tz + 18.0), (-0.8, 64.0, tz + 18.4), "steel")
-    for s, face in ((-1, "west"), (1, "east")):
-        m.decal(tur, "star_turret", (s * 13.4, 36.8, tz + 4.0), (6.0, 6.0), face, "decal_b")
-    seat(m, tur, "seat_commander", (cx, 34.0, cz))
-    seat(m, tur, "seat_gunner", (5.0, 32.0, tz - 4.0))
-    seat(m, tur, "seat_loader", (-6.0, 32.0, tz + 4.0))
-
-    # .50 cal on the cupola ring
-    ay = R + 3.6
-    aa = m.group("mg_aa", (cx, ay, cz), tur)
-    m.box(aa, "mg_post", (cx - 0.5, ay, cz + 3.9), (cx + 0.5, ay + 3.2, cz + 4.9), "steel")
-    m.box(aa, "mg_cradle", (cx - 0.8, ay + 2.8, cz + 0.5), (cx + 0.8, ay + 3.6, cz + 5.5), "steel")
-    m.box(aa, "mg_receiver", (cx - 1.0, ay + 3.6, cz + 0.5), (cx + 1.0, ay + 5.4, cz + 7.0), "steel")
-    m.box(aa, "mg_barrel", (cx - 0.4, ay + 4.1, cz - 15.0), (cx + 0.4, ay + 4.9, cz + 0.5), "steel")
-    m.box(aa, "mg_jacket", (cx - 0.6, ay + 3.9, cz - 3.5), (cx + 0.6, ay + 5.1, cz + 0.5), "steel")
-    m.box(aa, "mg_ammo_box", (cx - 3.0, ay + 2.6, cz + 1.5), (cx - 1.0, ay + 5.0, cz + 5.0), "paint_dk")
-
-    # main gun: 75 mm M3 in combination mount M34A1
-    gy, gz = 36.2, front + 3.0
-    gun = m.group("gun", (0, gy, gz), tur)
-    mf = front - 1.2
-    m.box(gun, "mantlet", (-9.6, 32.4, mf - 3.2), (9.6, 40.0, mf), "paint")
-    m.disc(gun, "mantlet_edge", (-9.6, gy, mf - 1.6), 7.6, 3.2, "z", "paint", q=4)
-    m.disc(gun, "mantlet_edge", (9.6, gy, mf - 1.6), 7.6, 3.2, "z", "paint", q=4)
-    m.box(gun, "sight_port", (-6.8, 38.2, mf - 3.4), (-5.2, 39.4, mf - 3.1), "glass")
-    m.box(gun, "coax_mg", (4.6, 35.4, mf - 7.4), (5.4, 36.2, mf - 3.2), "steel")
-    brl = m.group("barrel", (0, gy, mf - 3.2), gun)
-    z = barrel(m, brl, [(2.2, 4.8, "paint"), (14.0, 2.9), (19.0, 2.6), (1.6, 3.1), (0.8, 2.7)], gy, z0=mf - 3.2)
-    muzzle_face(m, brl, 0, gy, z, 2.7)
+    turret_sherman(m, root)
 
     seat(m, root, "seat_driver", (-8.0, 22.0, -24.0))
     seat(m, root, "seat_codriver", (8.0, 22.0, -24.0))
@@ -216,7 +154,7 @@ def build_sherman():
 # =========================================================================================
 def build_panzer4():
     m = Model("panzer_iv_h", "Panzerkampfwagen IV Ausf. H", "de_dunkelgelb", seed=42,
-              decals={"decal_a": ("balkenkreuz", ""), "decal_b": ("number:red_white", "421")})
+              decals={"decal_a": ("balkenkreuz", "")})
     root = m.group("panzer_iv", (0, 0, 0))
     hull = m.group("hull", (0, 0, 0), root)
 
@@ -313,59 +251,8 @@ def build_panzer4():
             m.box(sk, f"skirt_hanger_{side}", (xo - 0.5, 17.4, z1 - 2.6), (xo + 0.5, 18.9, z1 - 1.0), "steel")
         m.decal(sk, f"cross_hull_{side}", (s * 25.65, 12.6, 2.0), (8.5, 8.5), "east" if s > 0 else "west", "decal_a")
 
-    # turret
-    tz = -11.0
-    tur = m.group("turret", (0, 28.2, tz), root)
-    TF, TR = -26.5, 4.5
-    m.disc(tur, "turret_ring", (0, 28.6, tz), 24.0, 0.8, "y", "paint_dk")
-    m.box(tur, "turret_core", (-11.0, 28.2, TF), (11.0, 39.2, TR), "camo")
-    m.box(tur, "turret_lower_band", (-13.2, 28.2, TF + 4.0), (13.2, 31.0, TR), "camo")
-    for s in (-1, 1):
-        m.slab_xy(tur, "turret_side", (s * 13.5, 28.2), (s * 11.0, 39.2), TF + 4.0, TR, 1.0, "camo",
-                  inside=(0, 33))
-        m.slab_xz(tur, "turret_front_corner", (s * 11.0, TF), (s * 13.4, TF + 4.0), 28.2, 39.2, 1.0, "camo")
-        m.box(tur, "vision_port", (s * 11.0, 33.5, TF - 0.6), (s * 8.4, 35.0, TF), "steel", faces={"north": "vision"})
-    m.box(tur, "turret_roof", (-11.0, 39.2, TF), (11.0, 39.8, TR), "paint")
-    m.box(tur, "turret_rear_hatch_line", (-6.0, 30.0, TR), (6.0, 37.0, TR + 0.3), "paint_dk")
-    m.box(tur, "stowage_bin", (-9.8, 30.2, TR + 0.3), (9.8, 37.4, TR + 7.6), "camo")
-    m.box(tur, "stowage_bin_lid", (-10.0, 37.4, TR + 0.1), (10.0, 37.9, TR + 7.8), "paint")
-    m.disc(tur, "fan_dome", (4.0, 40.0, TF + 7.0), 3.0, 1.0, "y", "paint_dk", q=2)
-    # commander's cupola at the rear centre
-    cz = TR - 2.0
-    m.disc(tur, "cupola", (0, 40.8, cz), 10.0, 2.2, "y", "camo")
-    m.disc(tur, "cupola_vision", (0, 42.3, cz), 9.6, 0.9, "y", "glass")
-    m.disc(tur, "cupola_top", (0, 43.1, cz), 10.0, 0.8, "y", "paint")
-    m.disc(tur, "cupola_ring", (0, 43.8, cz), 10.4, 0.6, "y", "steel", q=4)
-    hat = m.group("hatch_commander", (0, 43.6, cz + 3.4), tur)
-    m.disc(hat, "hatch", (0, 43.75, cz), 7.0, 0.5, "y", "paint")
-    # mantlet and gun (7.5 cm KwK 40 L/48)
-    gy = 33.4
-    gun = m.group("gun", (0, gy, TF + 2.0), tur)
-    m.box(gun, "mantlet", (-7.0, 30.0, TF - 2.2), (7.0, 36.8, TF), "camo")
-    m.box(gun, "mantlet_cover", (-4.8, 30.6, TF - 3.4), (4.8, 36.2, TF - 2.2), "paint")
-    m.box(gun, "coax_mg", (-5.4, 32.6, TF - 4.2), (-4.6, 33.4, TF - 2.2), "steel")
-    m.box(gun, "sight_port", (-4.0, 34.6, TF - 2.6), (-2.6, 35.6, TF - 2.3), "glass")
-    brl = m.group("barrel", (0, gy, TF - 3.4), gun)
-    z = barrel(m, brl, [(4.0, 3.8, "paint"), (2.0, 3.0), (16.0, 2.6), (19.0, 2.3)], gy, z0=TF - 3.4)
-    z = muzzle_brake(m, brl, 0, gy, z, 4.0, 4.6, "steel")
-    muzzle_face(m, brl, 0, gy, z, 2.3)
-    # turret Schurzen
-    tsk = m.group("turret_skirts", (0, 33.0, tz), tur)
-    for s in (-1, 1):
-        m.box(tsk, "turret_skirt", (s * 17.0 - 0.25, 27.6, TF + 6.0), (s * 17.0 + 0.25, 38.6, TR + 6.0), "camo")
-        m.slab_xz(tsk, "turret_skirt_front", (s * 17.0, TF + 6.0), (s * 14.0, TF + 2.0), 27.6, 38.6, 0.5, "camo")
-        m.slab_xz(tsk, "turret_skirt_corner", (s * 17.0, TR + 6.0), (s * 13.0, TR + 10.5), 27.6, 38.6, 0.5, "camo")
-        m.box(tsk, "turret_skirt_door", (s * 17.25 - 0.15, 29.0, -10.0 + tz + 2), (s * 17.25 + 0.15, 37.4, -2.0 + tz + 2),
-              "paint", faces={("east" if s > 0 else "west"): "hatch"})
-        for z in (TF + 9.0, TR + 1.0):
-            m.box(tsk, "turret_skirt_arm", (s * 11.6, 37.0, z - 0.4), (s * 17.0, 37.8, z + 0.4), "steel")
-        m.decal(tsk, "number", (s * 17.25, 33.4, TR - 7.0), (8.0, 8.0), "east" if s > 0 else "west", "decal_b")
-    m.box(tsk, "turret_skirt_rear", (-13.0, 27.6, TR + 10.25), (13.0, 38.6, TR + 10.75), "camo")
-    m.decal(tsk, "number_rear", (0, 33.4, TR + 10.75), (8.0, 8.0), "south", "decal_b")
+    turret_panzer4(m, root)
 
-    seat(m, tur, "seat_commander", (0, 32.0, cz))
-    seat(m, tur, "seat_gunner", (-6.0, 30.0, tz - 4.0))
-    seat(m, tur, "seat_loader", (6.0, 30.0, tz))
     seat(m, root, "seat_driver", (-9.0, 20.0, -28.0))
     seat(m, root, "seat_radio_operator", (9.0, 20.0, -28.0))
     return m
@@ -376,7 +263,7 @@ def build_panzer4():
 # =========================================================================================
 def build_tiger():
     m = Model("tiger_i", "Panzerkampfwagen VI Tiger Ausf. E", "de_dunkelgelb", seed=43,
-              decals={"decal_a": ("balkenkreuz", ""), "decal_b": ("number:black_white", "211")})
+              decals={"decal_a": ("balkenkreuz", "")})
     root = m.group("tiger", (0, 0, 0))
     hull = m.group("hull", (0, 0, 0), root)
 
@@ -452,55 +339,8 @@ def build_tiger():
         m.box(hull, "tail_light", (s * 22.0 - 1.0, 26.0, 48.4), (s * 22.0 + 1.0, 28.0, 49.4), "steel", faces={"south": "lamp"})
         m.slab_yz(hull, "rear_fender", (18.4, 48.4), (17.0, 51.0), s * 16.6, s * SW_, 0.4, "paint")
 
-    # turret
-    tz = -6.0
-    TB = 30.6
-    tur = m.group("turret", (0, TB, tz), root)
-    m.disc(tur, "turret_ring", (0, TB + 0.4, tz), 30.0, 0.8, "y", "paint_dk")
-    m.rrect(tur, "turret_wall", 0, tz + 2.0, 34.0, 40.0, TB, 43.2, 11.0, "camo")
-    TF = tz + 2.0 - 20.0
-    m.box(tur, "turret_front", (-15.0, TB, TF - 1.4), (15.0, 43.2, TF + 2.0), "camo")
-    m.box(tur, "turret_roof", (-14.6, 43.2, TF + 1.0), (14.6, 43.8, tz + 18.0), "paint")
-    # cupola (rear left), loader hatch (right), ventilator, smoke dischargers
-    cx, cz = -8.6, tz + 8.0
-    m.disc(tur, "cupola", (cx, 45.2, cz), 11.0, 2.8, "y", "camo")
-    m.disc(tur, "cupola_vision", (cx, 47.0, cz), 10.4, 0.9, "y", "glass")
-    m.disc(tur, "cupola_top", (cx, 47.8, cz), 11.0, 0.8, "y", "paint")
-    hat = m.group("hatch_commander", (cx, 48.2, cz + 3.6), tur)
-    m.disc(hat, "hatch", (cx, 48.45, cz), 7.4, 0.5, "y", "paint")
-    lh = m.group("hatch_loader", (8.0, 43.8, tz - 2.0), tur)
-    m.disc(lh, "hatch", (8.0, 44.1, tz - 6.0), 7.0, 0.6, "y", "paint")
-    m.disc(tur, "ventilator", (0.0, 44.2, tz - 1.0), 3.0, 1.0, "y", "paint_dk", q=2)
-    for s in (-1, 1):
-        for k in range(3):
-            m.box(tur, "smoke_discharger", (s * (14.5 + 0.0) - 0.7, 40.0 + k * 0.1, TF + 3.0 + k * 2.4 - 0.7),
-                  (s * 14.5 + 0.7, 43.8 + k * 0.1, TF + 3.0 + k * 2.4 + 0.7), "paint_dk",
-                  rot=(0, 0, s * (20 + k * 8)), origin=(s * 14.5, 40.0, TF + 3.0 + k * 2.4))
-        # spare track links on the turret sides
-        for k in range(3):
-            m.box(tur, "spare_link", (s * 17.0 - 0.45, 33.0 + k * 2.6, tz - 8.0), (s * 17.0 + 0.45, 35.4 + k * 2.6, tz + 3.5),
-                  "track")
-        m.decal(tur, "number", (s * 17.0, 37.6, tz + 9.0), (8.5, 8.5), "east" if s > 0 else "west", "decal_b")
-    # rear stowage bin
-    m.rrect(tur, "stowage_bin", 0, tz + 25.2, 28.0, 7.0, 33.6, 41.4, 2.6, "camo", q=2)
-    m.box(tur, "stowage_bin_lid", (-12.6, 41.4, tz + 22.2), (12.6, 41.9, tz + 28.2), "paint")
-    # gun: 8.8 cm KwK 36 L/56 in the Walzenblende mantlet
-    gy = 37.4
-    gun = m.group("gun", (0, gy, TF + 2.0), tur)
-    m.box(gun, "mantlet", (-13.4, 32.4, TF - 5.0), (13.4, 42.4, TF - 1.4), "camo")
-    m.box(gun, "mantlet_lip", (-13.8, 31.8, TF - 2.6), (13.8, 43.0, TF - 1.4), "paint")
-    m.box(gun, "gun_collar", (-4.4, 33.2, TF - 7.2), (4.4, 41.6, TF - 5.0), "camo")
-    m.box(gun, "sight_port", (-8.2, 38.8, TF - 5.2), (-6.4, 40.4, TF - 4.9), "glass")
-    m.box(gun, "sight_port", (-10.6, 38.8, TF - 5.2), (-8.8, 40.4, TF - 4.9), "glass")
-    m.box(gun, "coax_mg_port", (6.4, 36.6, TF - 5.2), (7.6, 37.8, TF - 4.9), "steel")
-    brl = m.group("barrel", (0, gy, TF - 7.2), gun)
-    z = barrel(m, brl, [(3.0, 5.0, "paint"), (17.0, 3.8), (18.0, 3.3), (15.0, 3.0)], gy, z0=TF - 7.2)
-    z = muzzle_brake(m, brl, 0, gy, z, 5.2, 6.2, "steel")
-    muzzle_face(m, brl, 0, gy, z, 3.0)
+    turret_tiger(m, root)
 
-    seat(m, tur, "seat_commander", (cx, 36.0, cz))
-    seat(m, tur, "seat_gunner", (-7.0, 33.0, tz - 6.0))
-    seat(m, tur, "seat_loader", (8.0, 33.0, tz))
     seat(m, root, "seat_driver", (-11.0, 22.0, -36.0))
     seat(m, root, "seat_radio_operator", (11.0, 22.0, -36.0))
     return m
@@ -511,7 +351,7 @@ def build_tiger():
 # =========================================================================================
 def build_t34_85():
     m = Model("t34_85", "T-34-85", "su_4bo", seed=44,
-              decals={"decal_a": ("number:white", "213"), "decal_b": ("red_star", "")})
+              decals={"decal_b": ("red_star", "")})
     root = m.group("t34", (0, 0, 0))
     hull = m.group("hull", (0, 0, 0), root)
 
@@ -594,48 +434,8 @@ def build_t34_85():
     m.decal(hull, "star_rear", (0.0, 21.4, 42.3), (6.0, 6.0), "south", "decal_b")
     shovel(m, hull, (-21.5, 17.2, -4.0 - 26.0), (-21.5, 17.2, -12.0))
 
-    # turret (1944 pattern, large cast)
-    tz = -10.0
-    TB = 25.6
-    tur = m.group("turret", (0, TB, tz), root)
-    m.disc(tur, "turret_ring", (0, TB + 0.4, tz), 28.0, 0.8, "y", "paint_dk")
-    m.rrect(tur, "turret_cast", 0, tz + 1.5, 31.0, 36.0, TB + 0.4, 29.6, 6.5, "paint")
-    m.rrect(tur, "turret_cast", 0, tz + 2.0, 30.0, 37.0, 29.6, 33.6, 8.5, "paint")
-    m.rrect(tur, "turret_cast", 0, tz + 2.0, 26.0, 32.0, 33.6, 36.4, 8.5, "paint")
-    m.box(tur, "turret_roof", (-11.0, 36.2, tz - 11.0), (11.0, 36.8, tz + 14.0), "paint_dk")
-    TF = tz + 1.5 - 18.0
-    m.box(tur, "gun_embrasure", (-9.0, 27.0, TF - 0.6), (9.0, 35.0, TF + 2.0), "paint")
-    cx, cz = -6.8, tz + 7.0
-    m.disc(tur, "cupola", (cx, 38.2, cz), 10.6, 3.2, "y", "paint")
-    m.disc(tur, "cupola_vision", (cx, 39.8, cz), 10.2, 1.0, "y", "glass")
-    m.disc(tur, "cupola_top", (cx, 40.6, cz), 10.6, 0.8, "y", "paint")
-    hat = m.group("hatch_commander", (cx + 3.6, 41.0, cz), tur)
-    m.disc(hat, "hatch", (cx, 41.25, cz), 7.4, 0.5, "y", "paint_lt")
-    lh = m.group("hatch_loader", (6.5, 36.8, cz + 3.0), tur)
-    m.disc(lh, "hatch", (6.5, 37.1, cz), 6.4, 0.6, "y", "paint_lt")
-    for x, z in ((-2.0, tz + 12.0), (3.0, tz + 12.0)):
-        m.disc(tur, "ventilator_dome", (x, 37.2, z), 3.2, 1.4, "y", "paint_dk", q=4)
-    m.box(tur, "periscope", (5.0, 36.8, tz - 8.0), (8.0, 38.0, tz - 6.6), "steel", faces={"north": "glass"})
-    for s in (-1, 1):
-        m.box(tur, "lifting_hook", (s * 12.4 - 0.5, 33.4, tz - 6.0), (s * 12.4 + 0.5, 35.2, tz - 4.0), "steel")
-        m.box(tur, "turret_grab_rail", (s * 15.9 - 0.3, 27.4, tz - 4.0), (s * 15.9 + 0.3, 28.0, tz + 9.0), "steel")
-        m.decal(tur, "number", (s * 15.02, 31.6, tz + 2.0), (8.0, 8.0), "east" if s > 0 else "west", "decal_a")
-    # gun: 85 mm ZiS-S-53
-    gy = 31.0
-    gun = m.group("gun", (0, gy, TF + 2.0), tur)
-    m.box(gun, "mantlet", (-7.2, 27.4, TF - 3.8), (7.2, 34.6, TF - 0.6), "paint")
-    m.disc(gun, "mantlet_round", (-7.2, gy, TF - 2.2), 7.2, 3.2, "z", "paint", q=4)
-    m.disc(gun, "mantlet_round", (7.2, gy, TF - 2.2), 7.2, 3.2, "z", "paint", q=4)
-    m.box(gun, "gun_collar", (-3.6, 28.0, TF - 6.6), (3.6, 34.0, TF - 3.8), "paint")
-    m.box(gun, "coax_mg", (4.4, 30.0, TF - 6.0), (5.2, 30.8, TF - 3.8), "steel")
-    m.box(gun, "sight_port", (-5.6, 32.0, TF - 4.0), (-4.2, 33.2, TF - 3.7), "glass")
-    brl = m.group("barrel", (0, gy, TF - 6.6), gun)
-    z = barrel(m, brl, [(3.0, 4.2, "paint"), (10.0, 3.1), (20.0, 2.8), (18.0, 2.55), (1.8, 3.0)], gy, z0=TF - 6.6)
-    muzzle_face(m, brl, 0, gy, z, 2.55)
+    turret_t34_85(m, root)
 
-    seat(m, tur, "seat_commander", (cx, 30.0, cz))
-    seat(m, tur, "seat_gunner", (-6.0, 28.0, tz - 5.0))
-    seat(m, tur, "seat_loader", (6.0, 28.0, tz))
     seat(m, root, "seat_driver", (-6.5, 18.0, -32.0))
     seat(m, root, "seat_radio_operator", (8.5, 18.0, -32.0))
     return m

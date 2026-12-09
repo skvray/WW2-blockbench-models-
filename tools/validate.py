@@ -29,13 +29,16 @@ def check(path):
         errors.append("missing format_version")
     res = d["resolution"]
     texs = d["textures"]
-    if len(texs) != 1:
-        errors.append("expected exactly one texture")
-    t = texs[0]
-    img = Image.open(io.BytesIO(base64.b64decode(t["source"].split(",", 1)[1])))
-    if img.size != (t["width"], t["height"]) or img.size != (res["width"], res["height"]):
-        errors.append(f"texture size mismatch {img.size}")
-    uvw, uvh = t.get("uv_width", res["width"]), t.get("uv_height", res["height"])
+    if not 1 <= len(texs) <= 2:
+        errors.append("expected one or two textures")
+    tsize = []
+    for t in texs:
+        img = Image.open(io.BytesIO(base64.b64decode(t["source"].split(",", 1)[1])))
+        if img.size != (t["width"], t["height"]):
+            errors.append(f"texture {t['name']} size mismatch {img.size}")
+        tsize.append((t.get("uv_width", img.width), t.get("uv_height", img.height)))
+    if tsize[0] != (res["width"], res["height"]):
+        errors.append("main texture does not match project resolution")
 
     uuids = set()
     els = {}
@@ -55,10 +58,11 @@ def check(path):
             if f["texture"] is not None and not (0 <= f["texture"] < len(texs)):
                 errors.append(f"bad texture index in {e['name']}.{fn}")
             u1, v1, u2, v2 = f["uv"]
+            uvw, uvh = tsize[f["texture"]] if f["texture"] is not None and f["texture"] < len(tsize) else tsize[0]
             if min(u1, u2) < 0 or max(u1, u2) > uvw or min(v1, v2) < 0 or max(v1, v2) > uvh:
                 errors.append(f"uv out of range in {e['name']}.{fn}: {f['uv']}")
             cu, cv = int(min(u1, u2) // 32), int(min(v1, v2) // 32)
-            if max(u1, u2) > (cu + 1) * 32 + 1e-6 or max(v1, v2) > (cv + 1) * 32 + 1e-6:
+            if f["texture"] == 0 and (max(u1, u2) > (cu + 1) * 32 + 1e-6 or max(v1, v2) > (cv + 1) * 32 + 1e-6):
                 errors.append(f"uv window crosses a material swatch in {e['name']}.{fn}: {f['uv']}")
         rot = e.get("rotation")
         if rot:
