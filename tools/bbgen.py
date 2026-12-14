@@ -1,17 +1,21 @@
 """
-bbgen - a small library for generating Blockbench (.bbmodel) vehicle models.
+bbgen - a small library for generating Blockbench (.bbmodel) vehicle, gun and aircraft models.
 
 Conventions used by every model in this repository
 ---------------------------------------------------
 * Format: Blockbench "Generic Model" (model_format "free"), project format 4.10.
 * Scale: 16 Blockbench units = 1 metre (one Minecraft block), i.e. true 1:1 scale.
-* Orientation: the vehicle / gun faces NORTH (-Z). +X is the vehicle's right-hand side.
-  Y = 0 is the ground plane, the model is centred on X = 0.
+* Orientation: the vehicle / gun / aircraft faces NORTH (-Z). +X is its right-hand side.
+  Y = 0 is the ground, the model is centred on X = 0.
 * Rotations follow Blockbench / three.js: Euler order ZYX, degrees, positive X-rotation
-  raises a part that points north (so gun elevation = positive X rotation of the gun bone).
-* One 256x256 texture per model, laid out as an 8x8 grid of 32x32 "material" swatches.
-  Ordinary faces sample a 1px-per-unit window of their swatch (vanilla Minecraft texel
-  density); "full" materials (track links, grilles, hatches, decals...) map the whole swatch.
+  raises a part that points north (gun elevation, nose up).
+* Texture 0: one 256x256 PNG laid out as an 8x8 grid of 32x32 material swatches. Faces that use
+  it directly: insignia, gun muzzles, track links, fans, (aircraft) intakes, and faces that are
+  completely buried inside other geometry. "Full" materials map a whole swatch.
+* Texture 1 (<id>_panels.png): every other face gets its own painted area at 1 px per unit
+  (see paint.py), in a chunky hand-painted panel style.
+* Animations: Model.animation() adds Blockbench animations; values are given in the same
+  convention as bone rotations and converted to the file's keyframe convention on export.
 """
 import base64
 import hashlib
@@ -72,7 +76,7 @@ def r6(v):
 # ----------------------------------------------------------------------------------------
 
 MATERIALS = [
-    # name        mode
+    # name        mode       (camo = base colour with camouflage blotches, under = undersurface colour)
     ("paint", "tile"), ("paint_dk", "tile"), ("paint_lt", "tile"), ("camo", "tile"),
     ("mud", "tile"), ("track", "full"), ("rubber", "tile"), ("steel", "tile"),
     ("steel_lt", "tile"), ("wood", "tile"), ("glass", "tile"), ("grille", "full"),
@@ -80,7 +84,10 @@ MATERIALS = [
     ("bore", "full"), ("lamp", "full"), ("rust", "tile"), ("white", "tile"),
     ("tread", "tile"), ("bolted", "tile"), ("cable", "tile"), ("brass", "tile"),
     ("decal_c", "full"), ("vision", "full"), ("fan", "full"), ("link_top", "full"),
+    ("under", "tile"), ("accent", "tile"), ("yellow", "tile"), ("decal_d", "full"),
+    ("black", "tile"), ("intake", "full"),
 ]
+DECAL_KEYS = ("decal_a", "decal_b", "decal_c", "decal_d")
 MAT_INDEX = {name: i for i, (name, _) in enumerate(MATERIALS)}
 MAT_MODE = dict(MATERIALS)
 CLEAR = "clear"  # pseudo material: a fully transparent texel (used for decal plate edges)
@@ -142,30 +149,6 @@ def _star_mask(cx, cy, R, rot=-90.0):
     return inside
 
 
-_FONT = {
-    "0": ["111", "101", "101", "101", "111"], "1": ["010", "110", "010", "010", "111"],
-    "2": ["111", "001", "111", "100", "111"], "3": ["111", "001", "111", "001", "111"],
-    "4": ["101", "101", "111", "001", "001"], "5": ["111", "100", "111", "001", "111"],
-    "6": ["111", "100", "111", "101", "111"], "7": ["111", "001", "001", "001", "001"],
-    "8": ["111", "101", "111", "101", "111"], "9": ["111", "101", "111", "001", "111"],
-}
-
-
-def _number_mask(text, scale=3):
-    m = np.zeros((SW, SW), bool)
-    w = len(text) * 3 * scale + (len(text) - 1) * scale // 2 + (len(text) - 1)
-    x0 = (SW - w) // 2
-    y0 = (SW - 5 * scale) // 2
-    for ch in text:
-        g = _FONT[ch]
-        for gy in range(5):
-            for gx in range(3):
-                if g[gy][gx] == "1":
-                    m[y0 + gy * scale:y0 + (gy + 1) * scale, x0 + gx * scale:x0 + (gx + 1) * scale] = True
-        x0 += 3 * scale + scale // 2 + 1
-    return m
-
-
 def _dilate(m, r=1):
     out = m.copy()
     for dy in range(-r, r + 1):
@@ -179,65 +162,144 @@ def _rgba(px, alpha=None):
     return np.concatenate([np.clip(px, 0, 255), a], axis=2)
 
 
-def _decal(kind, number):
+WHITE = (228, 226, 218)
+RAF_BLUE, RAF_RED, RAF_YELLOW = (44, 52, 96), (150, 40, 36), (214, 176, 52)
+US_BLUE = (34, 46, 92)
+SU_RED, JP_RED = (176, 30, 26), (178, 34, 30)
+
+
+def _decal(kind):
+    """National insignia, drawn into one 32x32 swatch. Transparent outside the marking.
+    Asymmetric markings are drawn with the aircraft's nose towards the LEFT edge / TOP edge."""
     px = np.zeros((SW, SW, 3), np.float32)
     alpha = np.zeros((SW, SW), bool)
     yy, xx = np.mgrid[0:SW, 0:SW] + 0.5
-    if kind == "us_star_circle":
-        d = np.hypot(xx - 16, yy - 16)
+    d = np.hypot(xx - 16, yy - 16)
+    if kind == "us_star_circle":  # tank: white star in a white ring
         ring = (d <= 15.2) & (d >= 13.3)
-        star = _star_mask(16, 16.6, 12.6)
-        alpha = ring | star
-        px[:] = (226, 224, 214)
-    elif kind == "us_star":
+        alpha = ring | _star_mask(16, 16.6, 12.6)
+        px[:] = WHITE
+    elif kind == "us_star":       # tank: plain white star
         alpha = _star_mask(16, 17, 15)
-        px[:] = (226, 224, 214)
-    elif kind == "balkenkreuz":
+        px[:] = WHITE
+    elif kind == "raf_c1":          # fuselage roundel: yellow ring, blue, white, red
+        alpha = d <= 15.6
+        px[alpha] = RAF_YELLOW
+        px[d <= 13.6] = RAF_BLUE
+        px[d <= 7.4] = WHITE
+        px[d <= 5.6] = RAF_RED
+    elif kind == "raf_b":         # upper wing roundel: blue and red
+        alpha = d <= 15.6
+        px[alpha] = RAF_BLUE
+        px[d <= 6.4] = RAF_RED
+    elif kind == "raf_c":         # lower wing roundel: blue, white, red
+        alpha = d <= 15.6
+        px[alpha] = RAF_BLUE
+        px[d <= 9.0] = WHITE
+        px[d <= 6.6] = RAF_RED
+    elif kind == "fin_flash":     # red leading (left), white, blue
+        alpha[:] = True
+        px[:, 0:14] = RAF_RED
+        px[:, 14:18] = WHITE
+        px[:, 18:32] = RAF_BLUE
+    elif kind == "us_star_bar":   # drawn for a 2:1 plate: white star on blue disc, white bars, blue outline
+        X, Y = (xx - 16) / 8.0, (yy - 16) / 16.0          # in units of the disc radius
+        disc = X ** 2 + Y ** 2 <= 0.97
+        bars = (abs(Y) <= 0.26) & (abs(X) <= 1.9)
+        outline = _dilate(disc | bars, 1)
+        alpha = outline
+        px[outline] = US_BLUE
+        px[bars] = WHITE
+        px[disc] = US_BLUE
+        star = np.zeros((SW, SW), bool)
+        pts = [(0.88 * (1 if k % 2 == 0 else 0.382) * math.cos(math.radians(-90 + k * 36)),
+                0.88 * (1 if k % 2 == 0 else 0.382) * math.sin(math.radians(-90 + k * 36)) + 0.04) for k in range(10)]
+        for i in range(10):
+            (x1, y1), (x2, y2) = pts[i], pts[(i + 1) % 10]
+            cond = (y1 > Y) != (y2 > Y)
+            star ^= cond & (X < (x2 - x1) * (Y - y1) / (y2 - y1 + 1e-9) + x1)
+        px[star] = WHITE
+    elif kind == "balkenkreuz":   # black cross with white flanks
         white = ((abs(xx - 16) <= 5.5) & (abs(yy - 16) <= 15)) | ((abs(yy - 16) <= 5.5) & (abs(xx - 16) <= 15))
         black = ((abs(xx - 16) <= 3.5) & (abs(yy - 16) <= 13)) | ((abs(yy - 16) <= 3.5) & (abs(xx - 16) <= 13))
         alpha = white
-        px[white] = (222, 220, 212)
+        px[white] = WHITE
         px[black] = (24, 24, 26)
-    elif kind == "red_star":
+    elif kind == "balkenkreuz_lv":  # late-war low-visibility: white outline only
+        white = ((abs(xx - 16) <= 5.5) & (abs(yy - 16) <= 15)) | ((abs(yy - 16) <= 5.5) & (abs(xx - 16) <= 15))
+        inner = ((abs(xx - 16) <= 3.5) & (abs(yy - 16) <= 13)) | ((abs(yy - 16) <= 3.5) & (abs(xx - 16) <= 13))
+        alpha = white & ~inner
+        px[alpha] = WHITE
+    elif kind == "red_star":      # red star with white outline
         star = _star_mask(16, 17, 15)
         inner = _star_mask(16, 17, 12.2)
         alpha = star
-        px[star] = (230, 228, 220)
-        px[inner] = (176, 30, 26)
-    elif kind.startswith("number"):
-        _, style = kind.split(":")
-        m = _number_mask(number)
-        outline = _dilate(m, 1)
-        alpha = outline
-        if style == "red_white":
-            px[outline] = (232, 230, 222); px[m] = (168, 28, 22)
-        elif style == "black_white":
-            px[outline] = (232, 230, 222); px[m] = (26, 26, 28)
-        else:  # plain white (Soviet style)
-            alpha = m
-            px[m] = (232, 230, 222)
+        px[star] = WHITE
+        px[inner] = SU_RED
+    elif kind == "hinomaru_w":    # red disc, white surround
+        alpha = d <= 15.6
+        px[alpha] = WHITE
+        px[d <= 12.6] = JP_RED
+    elif kind == "hinomaru":
+        alpha = d <= 15.6
+        px[alpha] = JP_RED
     elif kind == "white_band":
-        alpha[:] = True; px[:] = (225, 223, 215)
-    px += np.random.default_rng(7).normal(0, 3, (SW, SW, 1))
+        alpha[:] = True
+        px[:] = WHITE
+    else:
+        raise ValueError(f"unknown decal kind {kind!r}")
+    px += np.random.default_rng(7).normal(0, 2.5, (SW, SW, 1))
     return _rgba(px, alpha)
 
 
+def _pal(base, camo, under=None, dark=None, accent=None, light=None, camo_r=(9.0, 22.0), camo_n=60,
+         mottle=False, style="aircraft", mud=(104, 88, 64), track="steel", canvas=(126, 116, 84)):
+    """One colour scheme.
+    base = main (upper) colour, camo = extra camouflage colours (blotches on 'camo' faces),
+    under = undersurface colour (aircraft; defaults to base), dark = anti-glare / shadow colour,
+    accent = spinner, bands, ID markings, light = highlight colour.
+    camo_n / camo_r = number and radius range (units) of the 3D camouflage blobs; mottle = soft
+    mottle on aircraft fuselage sides. style 'armour' or 'aircraft' picks the panel-painting style
+    (see paint.py) and the grille / glass / cable swatches; mud, track, canvas are for vehicles."""
+    light = light or tuple(min(255, int(c * 1.22)) for c in base)
+    dark = dark or tuple(int(c * 0.72) for c in base)
+    return dict(base=base, camo=camo, under=under or base, dark=dark, accent=accent or dark, light=light,
+                camo_r=camo_r, camo_n=camo_n, mottle=mottle, style=style, mud=mud, track=track, canvas=canvas)
+
+
+def _armour(base, dark, light, camo=(), mud=(104, 88, 64), track="steel", canvas=(126, 116, 84)):
+    return _pal(base, list(camo), dark=dark, light=light, camo_r=(3.0, 7.5), camo_n=320, style="armour",
+                mud=mud, track=track, canvas=canvas)
+
+
 PALETTES = {
-    # base, dark, light, camo blob colours, mud, decal kinds, number style, track style
-    "us_od": dict(base=(86, 84, 52), dark=(62, 61, 38), light=(116, 113, 76), camo=[],
-                  mud=(104, 88, 64), track="rubber"),
-    "de_dunkelgelb": dict(base=(186, 160, 106), dark=(148, 126, 82), light=(208, 186, 134),
-                          camo=[(76, 86, 50), (108, 62, 40)], mud=(112, 94, 68), track="steel"),
-    "de_dunkelgelb_plain": dict(base=(184, 160, 108), dark=(146, 126, 84), light=(206, 186, 136),
-                                camo=[], mud=(112, 94, 68), track="steel"),
-    "su_4bo": dict(base=(74, 86, 50), dark=(54, 63, 36), light=(98, 110, 68), camo=[],
-                   mud=(100, 86, 62), track="steel"),
+    # --- vehicles and guns ---
+    "us_od": _armour((86, 84, 52), (62, 61, 38), (116, 113, 76), track="rubber", canvas=(112, 104, 74)),
+    "de_dunkelgelb": _armour((186, 160, 106), (148, 126, 82), (208, 186, 134),
+                             camo=[(76, 86, 50), (108, 62, 40)], mud=(112, 94, 68)),
+    "de_dunkelgelb_plain": _armour((184, 160, 108), (146, 126, 84), (206, 186, 136), mud=(112, 94, 68)),
+    "su_4bo": _armour((74, 86, 50), (54, 63, 36), (98, 110, 68), mud=(100, 86, 62)),
+    # --- aircraft ---
+    # RAF day fighter scheme: Ocean Grey / Dark Green over Medium Sea Grey, Sky spinner and band
+    "raf_day": _pal((88, 92, 98), [(58, 70, 48)], (150, 154, 154), (38, 40, 38), (174, 190, 156)),
+    # USAAF natural metal with olive drab anti-glare panel, red nose
+    "usaaf_nmf": _pal((166, 170, 174), [], (166, 170, 174), (76, 74, 46), (168, 36, 32)),
+    # Luftwaffe RLM 74/75 over 76, mottled fuselage sides; yellow (Bf 109) or red (Fw 190) accent
+    "lw_7475_yellow": _pal((100, 100, 108), [(64, 72, 68)], (164, 178, 186), (42, 48, 40), (212, 168, 40),
+                           camo_r=(6.0, 15.0), camo_n=90, mottle=True),
+    "lw_7475_red": _pal((100, 100, 108), [(64, 72, 68)], (164, 178, 186), (42, 48, 40), (164, 36, 30),
+                        camo_r=(6.0, 15.0), camo_n=90, mottle=True),
+    # VVS AMT-11 blue-grey / AMT-12 dark grey over AMT-7 light blue, red spinner
+    "vvs_grey": _pal((122, 134, 144), [(72, 78, 86)], (150, 176, 194), (40, 42, 44), (168, 34, 30)),
+    # IJN dark green over grey, black cowling, yellow wing-root ID stripes
+    "ijn_green": _pal((54, 68, 48), [], (172, 170, 150), (34, 34, 36), (222, 172, 40)),
 }
 
 
 def make_texture(palette, seed, decals):
-    """decals: dict with keys decal_a / decal_b / decal_c -> (kind, number_text)"""
+    """decals: dict with keys decal_a .. decal_d -> insignia kind (see _decal)."""
     pal = PALETTES[palette]
+    armour = pal["style"] == "armour"
     rng = np.random.default_rng(seed)
     tex = np.zeros((TEX, TEX, 4), np.float32)
 
@@ -245,16 +307,18 @@ def make_texture(palette, seed, decals):
         x, y = swatch_origin(mat)
         tex[y:y + SW, x:x + SW] = rgba
 
-    base, dark, light = pal["base"], pal["dark"], pal["light"]
-    paint = _grain(rng, base, 2.6, 3.2, chips=10)
-    put("paint", _rgba(paint))
-    put("paint_dk", _rgba(_grain(rng, dark, 2.4, 2.6, chips=6)))
-    put("paint_lt", _rgba(_grain(rng, light, 2.4, 2.8, chips=8)))
+    base = pal["base"]
+    put("paint", _rgba(_grain(rng, base, 2.6, 3.2, chips=10)))
+    put("paint_dk", _rgba(_grain(rng, pal["dark"], 2.4, 2.6, chips=6)))
+    put("paint_lt", _rgba(_grain(rng, pal["light"], 2.4, 2.8, chips=8)))
     camo = _grain(rng, base, 2.6, 3.2, chips=8)
-    if pal["camo"]:
-        _blob(camo, rng, pal["camo"][0], 3, 3.0, 5.5)
-        _blob(camo, rng, pal["camo"][1], 2, 2.5, 4.5)
+    if armour:
+        for k, col in enumerate(pal["camo"][:2]):
+            _blob(camo, rng, col, 3 - k, 3.0 - 0.5 * k, 5.5 - k)
     put("camo", _rgba(camo))
+    put("under", _rgba(_grain(rng, pal["under"], 2.4, 2.8, chips=6)))
+    put("accent", _rgba(_grain(rng, pal["accent"], 2.4, 2.6, chips=4)))
+    put("yellow", _rgba(_grain(rng, (214, 176, 40), 2.4, 2.6)))
     mud = _grain(rng, pal["mud"], 8, 10)
     _blob(mud, rng, np.array(pal["mud"]) * 0.78, 6, 1.0, 2.6)
     _blob(mud, rng, np.array(base) * 0.9, 4, 1.0, 2.0)
@@ -278,8 +342,7 @@ def make_texture(palette, seed, decals):
         for py in (3, 27):
             t[py:py + 2, 3:6] = (52, 48, 44); t[py:py + 2, 26:29] = (52, 48, 44)  # pins
     put("track", _rgba(t))
-    lt = t.copy(); lt *= 0.9
-    put("link_top", _rgba(lt))
+    put("link_top", _rgba(t * 0.9))
 
     put("rubber", _rgba(_grain(rng, (38, 38, 40), 3, 3)))
     tread = _grain(rng, (40, 40, 42), 3, 2)
@@ -287,24 +350,49 @@ def make_texture(palette, seed, decals):
         tread[yy:yy + 2] *= 0.65
     put("tread", _rgba(tread))
     put("steel", _rgba(_grain(rng, (66, 66, 66), 4, 5, chips=8, chip_col=(112, 110, 106))))
-    put("steel_lt", _rgba(_grain(rng, (128, 126, 120), 5, 6, chips=8, chip_col=(90, 70, 52))))
+    put("steel_lt", _rgba(_grain(rng, (132, 132, 128), 5, 6, chips=8, chip_col=(96, 92, 86))))
     wood = _grain(rng, (124, 92, 58), 4, 4)
     for yy in range(SW):
         wood[yy] *= 0.92 + 0.08 * math.sin(yy * 1.7 + rng.random())
     for _ in range(6):
         y = rng.integers(0, SW); wood[y, :] *= 0.82
     put("wood", _rgba(wood))
-    glass = _grain(rng, (22, 30, 34), 2, 3)
+    put("rust", _rgba(_grain(rng, (100, 60, 38), 9, 10, chips=30, chip_col=(56, 37, 27))))
+    put("white", _rgba(_grain(rng, WHITE, 3, 3)))
+    put("black", _rgba(_grain(rng, (34, 34, 36), 2.2, 2.4)))
+    put("canvas", _rgba(_grain(rng, pal["canvas"], 6, 6)))
+    put("brass", _rgba(_grain(rng, (168, 132, 64), 6, 6)))
+    bolted = _grain(rng, base, 2.6, 3.2, chips=8)
+    for by in range(3, SW, 8):
+        for bx in range(3, SW, 8):
+            bolted[by, bx] = np.array(base) * 1.25
+            bolted[by + 1, bx] = np.array(base) * 0.7
+    put("bolted", _rgba(bolted))
+    if armour:                     # tow cable / wire rope
+        cable = _grain(rng, (70, 66, 58), 6, 3)
+        for i in range(SW):
+            cable[i, (i * 2) % SW] *= 0.6
+    else:                          # aerial wire, brake lines
+        cable = _grain(rng, (40, 40, 40), 2, 2)
+    put("cable", _rgba(cable))
+
+    glass = _grain(rng, (22, 30, 34) if armour else (30, 42, 52), 2, 3)
     for i in range(SW):
-        glass[i, max(0, i - 3):min(SW, i + 1)] = (70, 86, 92)
+        glass[i, max(0, i - 3):min(SW, i + 1)] = (70, 86, 92) if armour else (92, 112, 124)
     put("glass", _rgba(glass))
 
+    # engine-deck grille: louvres in the base colour
     g = _grain(rng, base, 4, 5, chips=6)
     g[0:2, :] *= 0.75; g[30:32, :] *= 0.75; g[:, 0:2] *= 0.75; g[:, 30:32] *= 0.75
     for yy in range(4, 29, 4):
         g[yy:yy + 2, 3:29] = (30, 30, 30)
         g[yy + 2, 3:29] *= 1.15
     put("grille", _rgba(g))
+    # aircraft intake / radiator face: dark slats
+    g = _grain(rng, (48, 48, 46), 3, 3)
+    for yy in range(3, 29, 4):
+        g[yy:yy + 2, 2:30] = (22, 22, 22)
+    put("intake", _rgba(g))
 
     h = _grain(rng, base, 4, 5, chips=8)
     h[1:3, 1:31] *= 0.7; h[29:31, 1:31] *= 0.7; h[1:31, 1:3] *= 0.7; h[1:31, 29:31] *= 0.7
@@ -312,49 +400,29 @@ def make_texture(palette, seed, decals):
     h[22:24, 13:19] = (60, 58, 54)                                     # handle
     put("hatch", _rgba(h))
 
-    put("canvas", _rgba(_grain(rng, (112, 104, 74) if palette == "us_od" else (126, 116, 84), 6, 6)))
-
-    bore = _grain(rng, (64, 64, 64), 4, 3)
-    yy, xx = np.mgrid[0:SW, 0:SW] + 0.5
-    d = np.hypot(xx - 16, yy - 16)
-    bore[d < 13.5] = (34, 34, 34)
-    bore[d < 10] = (10, 10, 10)
-    put("bore", _rgba(bore))
-
-    lamp = _grain(rng, (58, 58, 56), 3, 3)
-    lamp[d < 12] = (214, 210, 170)
-    lamp[d < 6] = (240, 236, 200)
-    put("lamp", _rgba(lamp))
-
-    put("rust", _rgba(_grain(rng, (104, 58, 34), 9, 10, chips=30, chip_col=(60, 38, 26))))
-    put("white", _rgba(_grain(rng, (222, 220, 212), 3, 3)))
-    bolted = _grain(rng, base, 2.6, 3.2, chips=8)
-    for by in range(3, SW, 8):
-        for bx in range(3, SW, 8):
-            bolted[by, bx] = np.array(base) * 1.25
-            bolted[by + 1, bx] = np.array(base) * 0.7
-    put("bolted", _rgba(bolted))
-    cable = _grain(rng, (70, 66, 58), 6, 3)
-    for i in range(SW):
-        cable[i, (i * 2) % SW] *= 0.6
-    put("cable", _rgba(cable))
-    put("brass", _rgba(_grain(rng, (168, 132, 64), 6, 6)))
-
     vision = _grain(rng, (52, 52, 50), 3, 3)
     vision[10:22, 2:30] = (20, 26, 30)
     vision[12:14, 4:28] = (78, 92, 96)
     put("vision", _rgba(vision))
 
+    yy, xx = np.mgrid[0:SW, 0:SW] + 0.5
+    d = np.hypot(xx - 16, yy - 16)
     fan = _grain(rng, base, 4, 5, chips=6)
-    ring = (d > 13) & (d < 15.5)
-    fan[ring] *= 0.65
+    fan[(d > 13) & (d < 15.5)] *= 0.65
     for k in range(-14, 15, 3):
         fan[(abs(yy - 16 - k) < 0.8) & (d < 13)] = (34, 34, 34)
     put("fan", _rgba(fan))
+    bore = _grain(rng, (64, 64, 64), 4, 3)
+    bore[d < 13.5] = (34, 34, 34)
+    bore[d < 10] = (10, 10, 10)
+    put("bore", _rgba(bore))
+    lamp = _grain(rng, (58, 58, 56), 3, 3)
+    lamp[d < 12] = (214, 210, 170)
+    lamp[d < 6] = (240, 236, 200)
+    put("lamp", _rgba(lamp))
 
-    for key in ("decal_a", "decal_b", "decal_c"):
-        kind, number = decals.get(key, ("white_band", ""))
-        put(key, _decal(kind, number))
+    for key in DECAL_KEYS:
+        put(key, _decal(decals.get(key, "white_band")))
     # the CLEAR pseudo-material samples the top-left texel of decal_a: keep it transparent
     # whatever decal is drawn there (a white_band would otherwise make it opaque)
     cx, cy = swatch_origin("decal_a")
@@ -382,6 +450,66 @@ class Cube:
     __slots__ = ("name", "frm", "to", "origin", "rotation", "faces", "uuid", "inflate")
 
 
+def _num(v):
+    v = round(float(v), 4)
+    return "0" if v == 0 else f"{v:g}"
+
+
+class Animation:
+    """A Blockbench animation. Keyframe values use the same convention as bone rotations in this
+    library (positive X rotation raises a part pointing north, +Z position moves it backwards)."""
+
+    def __init__(self, model, name, length, loop):
+        if loop not in ("loop", "once", "hold"):
+            raise ValueError(loop)
+        self.model = model
+        self.name = name
+        self.length = float(length)
+        self.loop = loop
+        self.uuid = model._uuid("anim:" + name)
+        self.tracks = []     # (group, channel, [(time, (x, y, z))], interpolation)
+
+    def _add(self, bone, channel, keys, interp):
+        g = bone if isinstance(bone, Group) else self.model.group_by_name(bone)
+        keys = [(float(t), tuple(float(v) for v in xyz)) for t, xyz in keys]
+        for t, _ in keys:
+            if not -1e-9 <= t <= self.length + 1e-9:
+                raise ValueError(f"keyframe time {t} outside animation {self.name!r} ({self.length} s)")
+        self.tracks.append((g, channel, keys, interp))
+        return self
+
+    def rotate(self, bone, keys, interp="linear"):
+        """keys: [(time, (x, y, z) degrees)] - rotation added to the bone's own rotation."""
+        return self._add(bone, "rotation", keys, interp)
+
+    def move(self, bone, keys, interp="linear"):
+        """keys: [(time, (x, y, z) units)] - offset of the bone from its rest position."""
+        return self._add(bone, "position", keys, interp)
+
+    def to_json(self):
+        animators = {}
+        for g, channel, keys, interp in self.tracks:
+            a = animators.setdefault(g.uuid, {"name": g.name, "type": "bone", "keyframes": []})
+            for t, (x, y, z) in keys:
+                # Project files up to format 4.x store rotation X/Y and position X negated
+                # relative to the bone's own rotation (Blockbench inverts them again on load).
+                if channel == "rotation":
+                    x, y = -x, -y
+                else:
+                    x = -x
+                a["keyframes"].append({
+                    "channel": channel, "data_points": [{"x": _num(x), "y": _num(y), "z": _num(z)}],
+                    "uuid": self.model._uuid(f"kf:{self.name}:{g.name}:{channel}:{t}"),
+                    "time": round(t, 4), "color": -1, "interpolation": interp,
+                })
+        return {
+            "uuid": self.uuid, "name": self.name, "loop": self.loop, "override": False,
+            "length": round(self.length, 4), "snapping": 24, "selected": False,
+            "anim_time_update": "", "blend_weight": "", "start_delay": "", "loop_delay": "",
+            "animators": animators,
+        }
+
+
 class Model:
     def __init__(self, ident, title, palette, decals=None, seed=1):
         self.ident = ident
@@ -393,26 +521,97 @@ class Model:
         self.root = []
         self.group_names = set()
         self.elements = []
-        self.painted_groups = []
+        self.animations = []
         self.flat_tops = set()
         self._paint_uv = {}
+        self._uv_flip = {}
+        self.split_y = None          # fuselage side faces below this height get the under colour
+        self.surface_cubes = set()   # wing/tail cubes: lower half of edge faces get the under colour
+        self.attitude = None         # root bone whose rotation (ground attitude) painting ignores
 
-    def paint(self, group):
-        """Give every cube under `group` individually painted panel faces (second texture)."""
-        self.painted_groups.append(group)
+    def group_by_name(self, name):
+        def walk(items):
+            for it in items:
+                if isinstance(it, Group):
+                    if it.name == name:
+                        return it
+                    r = walk(it.children)
+                    if r is not None:
+                        return r
+        g = walk(self.root)
+        if g is None:
+            raise KeyError(f"no bone named {name!r} in {self.ident}")
+        return g
 
-    def _painted_cubes(self):
+    def groups(self):
         out = []
 
-        def walk(g):
-            for ch in g.children:
-                if isinstance(ch, Group):
-                    walk(ch)
-                else:
-                    out.append(ch)
-        for g in self.painted_groups:
-            walk(g)
+        def walk(items):
+            for it in items:
+                if isinstance(it, Group):
+                    out.append(it)
+                    walk(it.children)
+        walk(self.root)
         return out
+
+    def animation(self, name, length, loop="loop"):
+        """Add a Blockbench animation. loop: 'loop', 'once' or 'hold'."""
+        a = Animation(self, name, length, loop)
+        self.animations.append(a)
+        return a
+
+    # -- hidden-face culling ---------------------------------------------------------
+    def buried_faces(self, step=0.5, inset=0.05, lift=0.02):
+        """{(cube uuid, face)} of faces that cannot be seen because every point of the face lies
+        inside other cubes of the SAME bone (cubes in other bones can move, so they never hide
+        anything). Each face is sampled every `step` units, `lift` units outside the face."""
+        hidden = set()
+        transparent = set(DECAL_KEYS) | {CLEAR}
+        for g in self.groups():
+            cubes = [c for c in g.children if isinstance(c, Cube)]
+            occ = [c for c in cubes if not (set(c.faces.values()) & transparent)]
+            if len(cubes) < 2 or not occ:
+                continue
+            R = np.array([euler_to_mat(c.rotation) if c.rotation else np.eye(3) for c in occ])
+            O = np.array([c.origin for c in occ], float)
+            LO = np.array([c.frm for c in occ], float) + 1e-4
+            HI = np.array([c.to for c in occ], float) - 1e-4
+            # world-space (bone-space) bounding boxes of the occluders, for a quick pre-filter
+            corners = np.array([[(i >> k) & 1 for k in range(3)] for i in range(8)], float)
+            C = LO[:, None, :] + corners[None] * (HI - LO)[:, None, :]            # (n, 8, 3)
+            Cw = np.einsum("nij,nkj->nki", R, C - O[:, None, :]) + O[:, None, :]
+            BLO, BHI = Cw.min(1), Cw.max(1)
+            idx = {id(c): i for i, c in enumerate(occ)}
+            for c in cubes:
+                Rc = euler_to_mat(c.rotation) if c.rotation else np.eye(3)
+                oc = np.array(c.origin, float)
+                lo, hi = np.array(c.frm, float), np.array(c.to, float)
+                for f, fmat in c.faces.items():
+                    if fmat in transparent:
+                        continue
+                    ax = {"east": 0, "west": 0, "up": 1, "down": 1, "south": 2, "north": 2}[f]
+                    sgn = 1 if f in ("east", "up", "south") else -1
+                    u_ax, v_ax = [a for a in range(3) if a != ax]
+                    du, dv = hi[u_ax] - lo[u_ax], hi[v_ax] - lo[v_ax]
+                    nu, nv = int(math.ceil(du / step)) + 1, int(math.ceil(dv / step)) + 1
+                    uu = lo[u_ax] + min(inset, du / 4) + np.linspace(0, 1, nu) * (du - 2 * min(inset, du / 4))
+                    vv = lo[v_ax] + min(inset, dv / 4) + np.linspace(0, 1, nv) * (dv - 2 * min(inset, dv / 4))
+                    P = np.zeros((nu * nv, 3))
+                    P[:, u_ax] = np.repeat(uu, nv)
+                    P[:, v_ax] = np.tile(vv, nu)
+                    P[:, ax] = (hi[ax] if sgn > 0 else lo[ax]) + sgn * lift
+                    P = (Rc @ (P - oc).T).T + oc                                     # bone space
+                    plo, phi = P.min(0), P.max(0)
+                    cand = np.where(np.all(BLO <= phi, 1) & np.all(BHI >= plo, 1))[0]
+                    cand = cand[cand != idx.get(id(c), -1)]
+                    if len(cand) == 0:
+                        continue
+                    # every sample point must be strictly inside at least one candidate cube
+                    L = np.einsum("nji,nkj->nki", R[cand], P[None] - O[cand][:, None, :]) + O[cand][:, None, :]
+                    inside = np.all((L > LO[cand][:, None, :]) & (L < HI[cand][:, None, :]), axis=2)
+                    if inside.any(0).all():
+                        hidden.add((c.uuid, f))
+        return hidden
 
     # deterministic uuids keep regenerated files diff-friendly in git
     def _uuid(self, tag):
@@ -557,9 +756,12 @@ class Model:
                 self.disc(parent, name, (cx + sx * (wx / 2 - r), cy, cz + sz * (wz / 2 - r)), 2 * r, h, "y", mat,
                           q=q, faces=faces)
 
-    def decal(self, parent, name, center, size, face, mat="decal_a"):
-        """Thin, transparent-edged plate carrying a decal on one face.
-        face: north/south/east/west/up; the plate sits *on* the surface at `center`."""
+    def decal(self, parent, name, center, size, face, mat="decal_a", rot=None):
+        """Thin plate with transparent edges carrying a marking on one face.
+        face: north/south/east/west/up/down; the plate sits *on* the surface at `center`.
+        size = (width, height) as seen on that face. `rot` optionally tilts the plate (about its
+        centre) to lie on a sloped surface. The marking is oriented so that its left edge (side
+        faces) or top edge (up/down faces) points to the aircraft's nose on every face."""
         w, h = size
         t = 0.04
         cx, cy, cz = center
@@ -569,11 +771,68 @@ class Model:
         elif face in ("north", "south"):
             sgn = 1 if face == "south" else -1
             c = (cx, cy, cz + sgn * t / 2); sz = (w, h, t)
-        else:
+        elif face == "up":
             c = (cx, cy + t / 2, cz); sz = (w, t, h)
+        elif face == "down":
+            c = (cx, cy - t / 2, cz); sz = (w, t, h)
+        else:
+            raise ValueError(face)
+        if rot is not None:
+            R = euler_to_mat(rot)
+            c = tuple(np.array(center) + R @ (np.array(c) - np.array(center)))
         faces = {f: CLEAR for f in ("north", "east", "south", "west", "up", "down")}
         faces[face] = mat
-        return self.boxc(parent, name, c, sz, mat, faces=faces)
+        cube = self.boxc(parent, name, c, sz, mat, faces=faces, rot=rot)
+        # Blockbench maps the east face's u from south to north, and shows the down face rotated
+        # 180 deg (seen from below, nose up). Flip those so the nose side of the marking always
+        # faces forward (east/west sides are mirror images, as on real aircraft).
+        if face == "east":
+            self._uv_flip[(cube.uuid, face)] = (True, False)
+        elif face == "down":
+            self._uv_flip[(cube.uuid, face)] = (True, True)
+        return cube
+
+    def translate(self, d):
+        """Move every cube, pivot and bone origin by the vector d."""
+        d = np.array(d, float)
+        for c in self.elements:
+            c.frm = list(np.array(c.frm) + d)
+            c.to = list(np.array(c.to) + d)
+            c.origin = list(np.array(c.origin) + d)
+
+        def walk(g):
+            g.origin = list(np.array(g.origin) + d)
+            for ch in g.children:
+                if isinstance(ch, Group):
+                    walk(ch)
+        for g in self.root:
+            if isinstance(g, Group):
+                walk(g)
+        if self.split_y is not None:
+            self.split_y += d[1]
+
+    def cube_matrices(self, skip_rotation=()):
+        """{cube uuid: 4x4 bone transform} (group rotations applied about their origins).
+        Rotations of the groups in `skip_rotation` are ignored."""
+        out = {}
+
+        def aff(origin, rot):
+            M = np.eye(4)
+            if rot:
+                o = np.array(origin, float)
+                R = euler_to_mat(rot)
+                M[:3, :3] = R
+                M[:3, 3] = o - R @ o
+            return M
+
+        def walk(items, M):
+            for it in items:
+                if isinstance(it, Group):
+                    walk(it.children, M if it in skip_rotation else M @ aff(it.origin, it.rotation))
+                else:
+                    out[it.uuid] = M
+        walk(self.root, np.eye(4))
+        return out
 
     # -- export --------------------------------------------------------------------
     def _face_uv(self, cube, face, mat):
@@ -586,7 +845,10 @@ class Model:
             return [ox, oy, ox + 0.5, oy + 0.5]
         ox, oy = swatch_origin(mat)
         if MAT_MODE[mat] == "full":
-            return [ox, oy, ox + SW, oy + SW]
+            fu, fv = self._uv_flip.get((cube.uuid, face), (False, False))
+            u1, u2 = (ox + SW, ox) if fu else (ox, ox + SW)
+            v1, v2 = (oy + SW, oy) if fv else (oy, oy + SW)
+            return [u1, v1, u2, v2]
         w, h = {"north": (sx, sy), "south": (sx, sy), "east": (sz, sy), "west": (sz, sy),
                 "up": (sx, sz), "down": (sx, sz)}[face]
         uw = min(max(w, 0.25), SW)
@@ -661,6 +923,7 @@ class Model:
             "resolution": {"width": TEX, "height": TEX},
             "elements": elements,
             "outliner": root_children,
+            "animations": [a.to_json() for a in self.animations],
             "textures": [self._tex_entry(tex_name, TEX, self._uuid("tex"), tex_png_b64, 0)] + (
                 [self._tex_entry(extra[0], extra[1], self._uuid("tex2"), extra[2], 1)] if extra else []),
         }
@@ -672,9 +935,11 @@ class Model:
         img.save(texture_path, "PNG", optimize=True)
         b64 = base64.b64encode(buf.getvalue()).decode()
         extra = None
-        if self.painted_groups:
+        if self.elements:
             from paint import paint_faces
-            pimg, self._paint_uv = paint_faces(self, self._painted_cubes(), img, PALETTES[self.palette], self.seed)
+            self.hidden = self.buried_faces()
+            pimg, self._paint_uv = paint_faces(self, self.elements, img, PALETTES[self.palette], self.seed,
+                                               skip=self.hidden)
             ppath = texture_path[:-4] + "_panels.png"
             pimg.save(ppath, "PNG", optimize=True)
             pbuf = io.BytesIO()

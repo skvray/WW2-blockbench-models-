@@ -1,7 +1,6 @@
 """
 Turrets in a chunky, panel-painted style: layered boxes with faceted (22.5 deg) rounded corners,
-big block mantlets, square-section barrels and boxy muzzle brakes. Every turret is registered with
-Model.paint() so its faces get individually painted panels (outline, top highlight, rivets, camo).
+big block mantlets, square-section barrels and boxy muzzle brakes.
 """
 import math
 
@@ -18,7 +17,6 @@ def rbox(m, g, name, cx, zf, zr, wx, y0, y1, rf, rr, mat="paint"):
     h = y1 - y0
     cy = (y0 + y1) / 2
     hw = wx / 2
-    rmax = max(rf, rr)
     eps = 0.012
     k = 0
     pieces = []
@@ -143,7 +141,6 @@ def turret_sherman(m, root):
     seat(m, tur, "seat_commander", (cx, 34.0, cz))
     seat(m, tur, "seat_gunner", (5.0, 32.0, tz - 4.0))
     seat(m, tur, "seat_loader", (-6.0, 32.0, tz + 4.0))
-    m.paint(tur)
     return tur
 
 
@@ -194,7 +191,6 @@ def turret_panzer4(m, root):
     seat(m, tur, "seat_commander", (0, 32.0, TR - 2.0))
     seat(m, tur, "seat_gunner", (-6.0, 30.0, tz - 4.0))
     seat(m, tur, "seat_loader", (6.0, 30.0, tz))
-    m.paint(tur)
     return tur
 
 
@@ -243,7 +239,6 @@ def turret_tiger(m, root):
     seat(m, tur, "seat_commander", (cx, 36.0, cz))
     seat(m, tur, "seat_gunner", (-7.0, 33.0, tz - 6.0))
     seat(m, tur, "seat_loader", (8.0, 33.0, tz))
-    m.paint(tur)
     return tur
 
 
@@ -284,5 +279,4 @@ def turret_t34_85(m, root):
     seat(m, tur, "seat_commander", (cx, 30.0, cz))
     seat(m, tur, "seat_gunner", (-6.0, 28.0, tz - 5.0))
     seat(m, tur, "seat_loader", (6.0, 28.0, tz))
-    m.paint(tur)
     return tur

@@ -1,4 +1,7 @@
 """WW2 artillery models (in firing position). 16 units = 1 m, muzzle points north (-Z)."""
+import math
+
+import animations
 from bbgen import Model
 from parts import SIDES, road_wheel, barrel, muzzle_brake, muzzle_face, seat
 
@@ -13,6 +16,15 @@ def split_trail(m, root, side, s, hinge, end, w0, h0, w1, h1, mat="paint", tubul
     g = m.group(f"trail_{side}", hinge, root)
     hx, hy, hz = hinge
     ex, ey, ez = end
+    if not tubular:
+        # lift the end until the sloping box beam (half height h1 / 2, 0.3 overrun) clears the ground
+        run = math.dist((hx, hz), (ex, ez)) / 2
+        fall = (hy - ey) / 2
+        L = math.hypot(run, fall)
+        low = ey - (h1 / 2) * run / L - 0.3 * fall / L
+        if low < 0.05:
+            ey += 0.05 - low
+            end = (ex, ey, ez)
     mid = ((hx + ex) / 2, (hy + ey) / 2, (hz + ez) / 2)
     if tubular:
         m.tube(g, "trail_tube", hinge, end, w0, mat)
@@ -39,7 +51,7 @@ def split_trail(m, root, side, s, hinge, end, w0, h0, w1, h1, mat="paint", tubul
 # =========================================================================================
 def build_flak36():
     m = Model("flak_36_88mm", "8.8 cm Flak 36", "de_dunkelgelb", seed=51,
-              decals={"decal_a": ("white_band", "")})
+              decals={"decal_a": "white_band"})
     root = m.group("flak36", (0, 0, 0))
     plat = m.group("platform", (0, 0, 0), root)
     # cruciform platform
@@ -47,15 +59,18 @@ def build_flak36():
     m.box(plat, "longitudinal_top", (-5.0, 8.2, -36.0), (5.0, 8.8, 36.0), "paint")
     for z in (-40.0, 40.0):
         m.box(plat, "towing_fitting", (-2.4, 3.6, z - 1.5 if z < 0 else z), (2.4, 7.0, z if z < 0 else z + 1.5), "paint_dk")
+    arms = {}
     for side, s in SIDES:
-        arm = m.group(f"outrigger_{side}", (s * 5.0, 6.0, 0.0), plat)
+        arm = arms[s] = m.group(f"outrigger_{side}", (s * 5.0, 6.0, 0.0), plat)
         m.box(arm, "outrigger", (s * 4.6, 2.0, -4.0), (s * 42.0, 6.4, 4.0), "camo")
         m.box(arm, "outrigger_hinge", (s * 4.6, 5.0, -5.0), (s * 7.0, 7.6, 5.0), "steel")
+    # levelling jacks: the side ones belong to the outriggers so they fold up with them
     for (x, z) in ((-40.0, 0.0), (40.0, 0.0), (0.0, -37.5), (0.0, 37.5)):
-        m.disc(plat, "levelling_foot", (x, 0.8, z), 6.6, 1.6, "y", "steel")
-        m.disc(plat, "levelling_screw", (x, 4.4, z), 1.8, 6.0, "y", "steel_lt", q=2)
-        m.disc(plat, "levelling_crank", (x, 9.2, z), 1.2, 1.6, "y", "steel", q=1)
-        m.box(plat, "levelling_crank_arm", (x - 1.6, 9.6, z - 0.3), (x + 1.6, 10.2, z + 0.3), "steel")
+        g = arms[1 if x > 0 else -1] if x else plat
+        m.disc(g, "levelling_foot", (x, 0.8, z), 6.6, 1.6, "y", "steel")
+        m.disc(g, "levelling_screw", (x, 4.4, z), 1.8, 6.0, "y", "steel_lt", q=2)
+        m.disc(g, "levelling_crank", (x, 9.2, z), 1.2, 1.6, "y", "steel", q=1)
+        m.box(g, "levelling_crank_arm", (x - 1.6, 9.6, z - 0.3), (x + 1.6, 10.2, z + 0.3), "steel")
     m.disc(plat, "pedestal", (0.0, 10.6, 0.0), 22.0, 4.0, "y", "camo")
     m.disc(plat, "pedestal_ring", (0.0, 12.9, 0.0), 22.6, 0.6, "y", "steel")
     m.box(plat, "step", (-6.0, 8.8, 14.0), (6.0, 9.4, 22.0), "steel", faces={"up": "grille"})
@@ -108,6 +123,7 @@ def build_flak36():
     muzzle_face(m, brl, 0, gy, z, 3.0)
     for k in range(5):  # kill rings
         m.disc(brl, "kill_ring", (0, gy, -44.0 - k * 1.3), 3.38, 0.5, "z", "white", q=4)
+    animations.flak(m, depression=3, elevation=85, recoil=12)
     return m
 
 
@@ -172,6 +188,7 @@ def build_pak40():
     z = barrel(m, brl, [(2.0, 3.4, "camo"), (11.0, 2.6, "camo"), (12.5, 2.25, "camo")], gy, z0=-14.0)
     z = muzzle_brake(m, brl, 0, gy, z, 4.0, 4.4, "steel")
     muzzle_face(m, brl, 0, gy, z, 2.25)
+    animations.towed_gun(m, depression=5, elevation=22, recoil=14, traverse=32)
     return m
 
 
@@ -231,6 +248,7 @@ def build_m2a1():
     brl = m.group("barrel", (0, gy, 8.0), gun)
     z = barrel(m, brl, [(14.0, 3.7), (19.0, 3.4), (2.0, 3.9)], gy, mat="paint", z0=8.0)
     muzzle_face(m, brl, 0, gy, z, 3.4)
+    animations.towed_gun(m, depression=5, elevation=65, recoil=17, traverse=23)
     return m
 
 
@@ -284,6 +302,7 @@ def build_zis3():
     z = barrel(m, brl, [(1.6, 3.0), (13.0, 2.4), (2.0, 2.7)], gy, mat="paint", z0=-17.0)
     z = muzzle_brake(m, brl, 0, gy, z, 3.6, 3.6, "paint_dk")
     muzzle_face(m, brl, 0, gy, z, 2.4)
+    animations.towed_gun(m, depression=5, elevation=37, recoil=11, traverse=27)
     return m
 
 

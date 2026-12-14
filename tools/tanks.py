@@ -1,8 +1,9 @@
 """WW2 tank models. Each build_* function returns a bbgen.Model. 16 units = 1 m, front = -Z."""
+import animations
 from bbgen import Model
 from turrets import turret_sherman, turret_panzer4, turret_tiger, turret_t34_85
-from parts import (SIDES, road_wheel, sprocket, idler, roller, tracks, fill_under_slope, barrel,
-                   muzzle_brake, muzzle_face, seat, jerrycan, shovel, axe, tow_cable)
+from parts import (SIDES, road_wheel, sprocket, idler, roller, tracks, fill_under_slope, seat, jerrycan, shovel,
+                   axe, tow_cable)
 
 
 # =========================================================================================
@@ -10,7 +11,7 @@ from parts import (SIDES, road_wheel, sprocket, idler, roller, tracks, fill_unde
 # =========================================================================================
 def build_sherman():
     m = Model("m4a3_sherman", "M4A3 Sherman (75mm)", "us_od", seed=41,
-              decals={"decal_a": ("us_star_circle", ""), "decal_b": ("us_star", "")})
+              decals={"decal_a": "us_star_circle", "decal_b": "us_star"})
     root = m.group("sherman", (0, 0, 0))
     hull = m.group("hull", (0, 0, 0), root)
 
@@ -145,6 +146,7 @@ def build_sherman():
 
     seat(m, root, "seat_driver", (-8.0, 22.0, -24.0))
     seat(m, root, "seat_codriver", (8.0, 22.0, -24.0))
+    animations.tank(m, depression=10, elevation=25, recoil=5)
     return m
 
 
@@ -154,7 +156,7 @@ def build_sherman():
 # =========================================================================================
 def build_panzer4():
     m = Model("panzer_iv_h", "Panzerkampfwagen IV Ausf. H", "de_dunkelgelb", seed=42,
-              decals={"decal_a": ("balkenkreuz", "")})
+              decals={"decal_a": "balkenkreuz"})
     root = m.group("panzer_iv", (0, 0, 0))
     hull = m.group("hull", (0, 0, 0), root)
 
@@ -255,6 +257,7 @@ def build_panzer4():
 
     seat(m, root, "seat_driver", (-9.0, 20.0, -28.0))
     seat(m, root, "seat_radio_operator", (9.0, 20.0, -28.0))
+    animations.tank(m, depression=8, elevation=20, recoil=8)
     return m
 
 
@@ -263,7 +266,7 @@ def build_panzer4():
 # =========================================================================================
 def build_tiger():
     m = Model("tiger_i", "Panzerkampfwagen VI Tiger Ausf. E", "de_dunkelgelb", seed=43,
-              decals={"decal_a": ("balkenkreuz", "")})
+              decals={"decal_a": "balkenkreuz"})
     root = m.group("tiger", (0, 0, 0))
     hull = m.group("hull", (0, 0, 0), root)
 
@@ -343,6 +346,7 @@ def build_tiger():
 
     seat(m, root, "seat_driver", (-11.0, 22.0, -36.0))
     seat(m, root, "seat_radio_operator", (11.0, 22.0, -36.0))
+    animations.tank(m, depression=8, elevation=15, recoil=9)
     return m
 
 
@@ -351,7 +355,7 @@ def build_tiger():
 # =========================================================================================
 def build_t34_85():
     m = Model("t34_85", "T-34-85", "su_4bo", seed=44,
-              decals={"decal_b": ("red_star", "")})
+              decals={"decal_b": "red_star"})
     root = m.group("t34", (0, 0, 0))
     hull = m.group("hull", (0, 0, 0), root)
 
@@ -438,6 +442,7 @@ def build_t34_85():
 
     seat(m, root, "seat_driver", (-6.5, 18.0, -32.0))
     seat(m, root, "seat_radio_operator", (8.5, 18.0, -32.0))
+    animations.tank(m, depression=5, elevation=22, recoil=5)
     return m
 
 

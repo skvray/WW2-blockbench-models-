@@ -54,8 +54,35 @@ FACE_CORNERS = {
 }
 
 
-def load(path):
+def animation_pose(data, name, t):
+    """{bone name: (rotation, position)} of animation `name` at time t (linear keyframes), in the
+    bones' own convention (format 4.x files store rotation X/Y and position X negated)."""
+    anim = next(a for a in data.get("animations", []) if a["name"] == name)
+    pose = {}
+    for an in anim["animators"].values():
+        out = []
+        for ch, flip in (("rotation", (-1, -1, 1)), ("position", (-1, 1, 1))):
+            kfs = sorted((kf["time"], [float(kf["data_points"][0][a]) * f for a, f in zip("xyz", flip)])
+                         for kf in an.get("keyframes", []) if kf["channel"] == ch)
+            if not kfs:
+                out.append((0.0, 0.0, 0.0))
+            elif t <= kfs[0][0]:
+                out.append(tuple(kfs[0][1]))
+            elif t >= kfs[-1][0]:
+                out.append(tuple(kfs[-1][1]))
+            else:
+                (t0, v0), (t1, v1) = next((a, b) for a, b in zip(kfs, kfs[1:]) if a[0] <= t <= b[0])
+                k = (t - t0) / (t1 - t0) if t1 > t0 else 1.0
+                out.append(tuple(a + (b - a) * k for a, b in zip(v0, v1)))
+        pose[an["name"]] = tuple(out)
+    return pose
+
+
+def load(path, pose=None):
+    """pose: optional {bone name: (rotation offset, position offset)} applied like Blockbench's
+    animation preview (added to the bone's rotation, bone moved in its parent's space)."""
     data = json.load(open(path))
+    pose = pose or {}
     texs = []
     for tex in data["textures"]:
         img = Image.open(io.BytesIO(base64.b64decode(tex["source"].split(",", 1)[1]))).convert("RGBA")
@@ -85,7 +112,11 @@ def load(path):
             if isinstance(it, str):
                 emit(els[it], M)
             else:
-                walk(it.get("children", []), M @ affine(it["origin"], it.get("rotation")))
+                rot, pos = pose.get(it["name"], ((0, 0, 0), (0, 0, 0)))
+                rest = it.get("rotation") or (0, 0, 0)
+                T = np.eye(4)
+                T[:3, 3] = pos
+                walk(it.get("children", []), M @ T @ affine(it["origin"], [a + b for a, b in zip(rest, rot)]))
     walk(data["outliner"], np.eye(4))
     return tris, texs, None, data
 
@@ -172,6 +203,22 @@ def sheet(path, out, title=None, W=760, H=460):
 def hero(path, out, W=1200, H=720, yaw=215, pitch=20):
     tris, tex, ts, data = load(path)
     render(tris, tex, ts, yaw, pitch, W, H, ss=2).save(out)
+
+
+def overview(paths, out, W=640, H=360, yaw=215, pitch=22, cols=3, labels=None):
+    """Grid of hero renders of several models, optionally labelled."""
+    tiles = []
+    for i, p in enumerate(paths):
+        tris, tex, ts, data = load(p)
+        im = render(tris, tex, ts, yaw, pitch, W, H)
+        if labels:
+            ImageDraw.Draw(im).text((10, 8), labels[i], fill=(30, 30, 30))
+        tiles.append(im)
+    rows = (len(tiles) + cols - 1) // cols
+    S = Image.new("RGB", (W * cols, H * rows), (40, 42, 46))
+    for i, t in enumerate(tiles):
+        S.paste(t, ((i % cols) * W, (i // cols) * H))
+    S.save(out)
 
 
 if __name__ == "__main__":

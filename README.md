@@ -1,6 +1,6 @@
 # WW2 Tank, Artillery & Fighter Plane Blockbench Models
 
-Fourteen WW2 models for Blockbench, made for Minecraft servers: four tanks, four artillery pieces and six fighter planes. Every model has bones you can animate (turret, gun, barrel recoil, wheels, hatches and trails; on the planes, propeller, control surfaces, canopy and landing gear) and a textured, weathered paint scheme.
+Fourteen WW2 models for Blockbench, made for Minecraft servers: four tanks, four artillery pieces and six fighter planes. Every model has bones you can animate (turret, gun, barrel recoil, wheels, hatches and trails; on the planes, propeller, control surfaces, canopy and landing gear), a set of starter animations that use them, and a hand-painted-style panel texture.
 
 ![overview](previews/overview.png)
 
@@ -23,16 +23,16 @@ Fourteen WW2 models for Blockbench, made for Minecraft servers: four tanks, four
 | Yakovlev Yak-3 | `models/fighters/yak3.bbmodel` | 548 | VVS grey over light blue, red spinner; wing-root intakes, ventral radiator |
 | Mitsubishi A6M5 Zero | `models/fighters/a6m5_zero.bbmodel` | 585 | IJN dark green over grey, black cowling, yellow leading-edge ID stripes |
 
-Previews from four angles for each model are in `previews/`.
+Previews from four angles for each model are in `previews/`. Every file has been loaded and checked in the Blockbench web app (version 5.2.4): models, both textures and all animations load, and the animations play as intended.
 
 ## Conventions
 
-* **Format:** Blockbench *Generic Model* (`model_format: free`), saved as project format 4.10. Blockbench 4.x and 5.x both open it.
+* **Format:** Blockbench *Generic Model* (`model_format: free`), saved as project format 4.10, which Blockbench 4.10 and later (including 5.x) open.
 * **Scale:** 16 units = 1 m, which is true 1:1 scale against a Minecraft player.
 * **Orientation:** the vehicle or aircraft faces **north (−Z)**, +X is its right-hand side, Y = 0 is the ground and the model is centred on X = 0.
-* **Turret panels:** each tank's turret is textured face by face in a chunky panel style: dark outlines, lighter top edges, rivets, and camo that carries over between panels. This lives in a second texture, `textures/<model>_panels.png`, which is also embedded in the `.bbmodel`.
-* **Plane panels:** the fighters are painted the same way all over, not just on one part. Every face gets its own area of `textures/<model>_panels.png` (512×512) with the colour scheme, camouflage, outlines, panel lines and rivets.
-* **Texture:** every model has one 256×256 PNG, embedded in the `.bbmodel` and also stored in `textures/`. The texture is an 8×8 grid of 32 px material swatches (paint, camo, track link, steel, rubber, grille, hatch, decals and so on). Ordinary faces sample at 1 px per unit, which matches vanilla Minecraft texel density. On the planes it only holds the national markings, gun muzzles and grilles.
+* **Textures:** every model has two textures. Both are embedded in the `.bbmodel` and also stored in `textures/`.
+  * `textures/<model>_panels.png` (128–512 px square): every visible face of every model is painted on its own patch, at 1 px per unit (vanilla Minecraft texel density), in a chunky panel style: dark outlines, lighter top edges, rivets, and camouflage that carries over from one face to the next. The planes also get panel lines and their upper/lower colour split.
+  * `textures/<model>.png` (256×256): an 8×8 grid of 32 px material swatches. It holds the national markings, track links, fans, gun muzzles and intakes, plus the faces that are completely buried inside other cubes of the same bone. Those can never be seen, so they take no space on the panel texture.
 * **Plane ground attitude:** the fighters sit on their main wheels and tail wheel. The whole aircraft is pitched nose-up (12–14°) by the rotation of the root `plane` bone; set it to 0 for level flight.
 * **Markings:** generic national insignia only. There are no unit codes, tank or aircraft numbers, and no swastikas on the German aircraft tails.
 * **Rotation:** Blockbench's convention (Euler ZYX, degrees). Positive X rotation of a `gun` bone raises the barrel.
@@ -83,6 +83,29 @@ plane                         (root: ground attitude; pivot under the main wheel
         └── wheel_tail        (spin about X)
 ```
 
+### Starter animations
+
+Each model comes with a few animations that show what its bones are for. They are a starting point to copy or adapt for your plugin, not finished game animations. *Loop* animations repeat, and *hold* animations stop on their last frame.
+
+| Models | Animation | What it does |
+|---|---|---|
+| Tanks | `turret_traverse` (loop, 8 s) | full turn of the turret, clockwise seen from above |
+| | `gun_elevation` (loop, 4 s) | gun to full elevation, then full depression (Sherman +25/−10°, Panzer IV +20/−8°, Tiger +15/−8°, T-34-85 +22/−5°) |
+| | `fire` (once, 1 s) | barrel recoils and runs back out |
+| | `drive` (loop, 2 s) | road wheels, sprockets, idlers and return rollers roll forward at about 1.5 m/s (track links don't move) |
+| | `hatches_open` (hold, 1 s) | hatches swing open on their hinges |
+| Towed guns | `fire`, `gun_elevation` | as for the tanks (Pak 40 +22°, M2A1 +65°, ZiS-3 +37°; −5° depression) |
+| | `traverse` (loop, 4 s) | top carriage swings left and right (±32°, ±23°, ±27°) |
+| | `trails_close` (hold, 1.5 s) | split trails swing together for towing, stopping where the legs meet |
+| | `wheels_roll` (loop, 2 s) | wheels roll forward |
+| Flak 36 | `fire`, `gun_elevation` (−3 to +85°), `traverse` (full turn) | as above |
+| Planes | `propeller` (loop, 0.5 s) | propeller turns clockwise as seen from the cockpit |
+| | `gear_retract` / `gear_extend` (hold, 2.5 s) | main gear folds up into the wing / comes back down |
+| | `canopy_open` (hold, 1.5 s) | hood slides back (Bf 109: hinges open to the right) |
+| | `control_check` (loop, 4 s) | ailerons, then elevator, then rudder, each moved both ways |
+
+Gun limits and recoil lengths are approximate. The Flak 36 outriggers have their own bones but no fold animation, because they hinge underneath the turntable and would pass through it if raised.
+
 Plane gear retraction (rotation of `gear_left` / `gear_right` about Z, roughly 85–90°):
 
 | Aircraft | Folds | `gear_left` | `gear_right` |
@@ -99,43 +122,43 @@ The `seat_*` and `muzzle_*` bones are empty markers at crew positions and gun mu
 These are source models. Import them with your entity-model plugin (ModelEngine, BetterModel, etc.) as you would any Generic Model. Two things to know:
 
 1. **Size:** the tanks are about 6–9 m long and the fighters 9–11 m across at true scale. Java item models limit how big a single bone can be, so plugins either scale big bones down or reject them. If yours complains, scale the model down in Blockbench (*Transform → Scale*) or split the `hull` (or `fuselage` and wing) bones.
-2. **Cube rotations:** sloped armour, track links and trails use free angles. Some are multi-axis, and around 10–25 % of the cubes in each tank and gun aren't single-axis multiples of 22.5°. The planes use far more: their curved fuselages, tapered wings and propeller blades put about 55–65 % of their cubes at free angles. Generic Model format supports this. Plugins that bake cubes into vanilla Java item models may not; check your plugin's docs, especially before using the planes. Both validators print the count per model.
+2. **Cube rotations:** sloped armour, track links and trails use free angles. Some are multi-axis, and around 10–25 % of the cubes in each tank and gun aren't single-axis multiples of 22.5°. The planes use far more: their curved fuselages, tapered wings and propeller blades put about 55–65 % of their cubes at free angles. Generic Model format supports this. Plugins that bake cubes into vanilla Java item models may not; check your plugin's docs, especially before using the planes. The validator prints the count per model.
 
 ## Rebuilding / editing
 
 The models are generated by Python scripts, so proportions, colours and markings can be changed in one place and rebuilt:
 
 ```bash
-pip install numpy pillow
-python tools/build_all.py              # all tanks and guns + textures + previews
-python tools/build_all.py tiger_i      # just one
-python tools/validate.py               # structural checks on every .bbmodel
-python tools/aircraft/build_all.py         # all fighter planes + textures + previews
-python tools/aircraft/build_all.py yak3    # just one
-python tools/aircraft/validate.py          # structural and aircraft checks on the planes
+pip install -r requirements.txt
+python tools/build_all.py              # every model + textures + previews + overview images
+python tools/build_all.py tiger_i yak3 # just these
+python tools/build_all.py --no-preview # skip the (slow) preview renders
+python tools/validate.py               # check every .bbmodel
 ```
 
-The planes have their own toolkit in `tools/aircraft/`. It is based on the tank scripts, but its `bbgen.py`, `paint.py` and `validate.py` are aircraft versions, so keep the two folders separate. The aircraft validator also checks each plane in world space:
+All three kinds of model share one toolkit in `tools/`. The validator checks each file's structure (outliner references, UUIDs, bone names, UV ranges, texture sizes) and its animations (every animator points at a real bone, keyframes are inside the animation, values are numbers). It also checks each model in world space:
 
 * every animation bone is present;
-* the main wheels and tail wheel touch the ground and nothing is below it;
-* the propeller clears the ground at any blade angle;
-* every moving part pivots on itself.
+* the model stands on the ground and nothing is below it (the gun trail spades are dug in on purpose). Tank tracks, plane main wheels and plane tail wheels must touch the ground;
+* every moving part pivots on itself (tank guns pivot on trunnions just behind the mantlet);
+* the propeller clears the ground at any blade angle.
+
+A GitHub Actions workflow (`.github/workflows/validate.yml`) runs the linter and the validator on every push and pull request. It then rebuilds the models and checks they still match the committed files (`tools/compare_models.py`).
 
 | File | Purpose |
 |---|---|
-| `tools/bbgen.py` | model builder, procedural texture painter, `.bbmodel` writer |
+| `tools/bbgen.py` | model builder, materials and paint schemes, insignia, animation and `.bbmodel` writer, buried-face culling |
+| `tools/paint.py` | paints the panel texture (outlines, highlights, rivets, panel lines, camouflage) |
+| `tools/animations.py` | the starter animations |
 | `tools/parts.py` | wheels, sprockets, idlers, tracks, barrels, muzzle brakes, tools |
-| `tools/turrets.py` | the panel-style tank turrets |
-| `tools/paint.py` | paints the turret panel texture (outlines, highlights, rivets, camo) |
-| `tools/tanks.py`, `tools/artillery.py` | the vehicles |
+| `tools/turrets.py` | the tank turrets |
+| `tools/tanks.py`, `tools/artillery.py` | the tanks and guns |
+| `tools/aircraft.py` | fuselage lofts, wings and tail surfaces, propeller, landing gear, ground-attitude solver |
+| `tools/planes.py` | the six fighters |
 | `tools/build_all.py` | builds every model, texture and preview |
-| `tools/render_preview.py` | standalone software renderer for the preview images |
-| `tools/validate.py` | checks outliner refs, UUIDs, bone names, UV ranges and texture sizes |
-| `tools/aircraft/aircraft.py` | fuselage lofts, wings and tail surfaces, propeller, landing gear, ground-attitude solver |
-| `tools/aircraft/planes.py` | the six fighters |
-| `tools/aircraft/bbgen.py`, `paint.py` | aircraft versions of the model builder and panel painter (paint schemes, insignia) |
-| `tools/aircraft/build_all.py`, `render_preview.py`, `validate.py` | build, preview and check the planes |
+| `tools/render_preview.py` | standalone software renderer for the preview images (can also pose animations) |
+| `tools/validate.py` | structure, world-space and animation checks |
+| `tools/compare_models.py` | compares rebuilt models with the committed ones |
 
 You can also edit the `.bbmodel` files directly in Blockbench. Re-running the generator will overwrite those edits.
 

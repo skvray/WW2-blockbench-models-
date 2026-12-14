@@ -5,6 +5,7 @@ units with mm(). sit_on_ground() then pitches the model onto its wheels.
 """
 import math
 
+import animations
 from aircraft import (_interp, bows, exhausts, gun, loft, main_gear, mm, pitot, planform, propeller, side_decal,
                       sit_on_ground, spinner, surface, tail_wheel, wing_bottom, wing_decal)
 from bbgen import Model
@@ -79,10 +80,11 @@ class Airframe:
         self.tail_g, self.rudder, self.elevator = g, rg, el
         return g
 
-    def finish(self):
+    def finish(self, gear):
+        """gear: 'out' or 'in', the way the main wheels fold (for the starter animations)."""
         m = self.m
-        m.paint(self.root)
         self.angle = sit_on_ground(m, self.root)
+        animations.aircraft(m, gear)
         return m
 
 
@@ -146,7 +148,7 @@ def build_spitfire():
     for side in (-1, 1):
         exhausts(m, A.fus, side, mm(0.98), mm(1.80), 6, mm(0.13), mm(0.415), length=mm(0.11))
     m.box(A.fus, "carb_intake", M(-0.13, -0.74, 1.55), M(0.13, -0.56, 2.45), "under",
-          faces={"north": "grille"})
+          faces={"north": "intake"})
     # mast and aerial wire
     m.beam(A.fus, "aerial_mast", M(0, 0.55, 5.05), M(0, 0.98, 5.24), mm(0.05), mm(0.10), "camo")
     m.beam(A.fus, "aerial_wire", M(0, 0.97, 5.24), M(0, 1.42, 8.84), 0.25, 0.25, "cable")
@@ -175,7 +177,7 @@ def build_spitfire():
         _, le, te, th = _interp(wst, (s0 + s1) / 2)
         yb = wing_bottom(wst, top, s1)
         m.box(g, "radiator", (side * s0, yb - mm(0.26), le + mm(0.55)), (side * s1, yb + 1, te - mm(0.55)), "under",
-              faces={"north": "grille"})
+              faces={"north": "intake"})
         m.box(g, "radiator_flap", (side * s0, yb - mm(0.24), te - mm(0.58)), (side * s1, yb - mm(0.10), te - mm(0.30)),
               "under")
         # Hispano cannon with fairing, two .303 Brownings
@@ -210,7 +212,7 @@ def build_spitfire():
         side_decal(m, A.fus, f"roundel_{'left' if side < 0 else 'right'}", fus, mm(5.75), mm(0.01), (mm(0.64), mm(0.64)),
                    side, "decal_a", k=K)
     tail_wheel(m, A.tail_g, M(0, 0.02, 8.42), M(0, -0.36, 8.55), mm(0.30))
-    return A.finish()
+    return A.finish(gear="out")
 
 
 # ----------------------------------------------------------------------------------------
@@ -299,10 +301,10 @@ def build_p51d():
     scoop = st_m([(4.20, 0.21, -0.52, -0.86), (4.70, 0.24, -0.52, -0.90), (5.70, 0.24, -0.52, -0.88),
                   (6.50, 0.18, -0.48, -0.72), (7.00, 0.10, -0.44, -0.50)])
     loft(m, A.fus, "belly_scoop", scoop, k=0.3)
-    m.box(A.fus, "scoop_intake", M(-0.17, -0.84, 4.19), M(0.17, -0.58, 4.25), "paint_dk", faces={"north": "grille"})
+    m.box(A.fus, "scoop_intake", M(-0.17, -0.84, 4.19), M(0.17, -0.58, 4.25), "paint_dk", faces={"north": "intake"})
     m.box(A.fus, "scoop_exit_flap", M(-0.16, -0.66, 6.95), M(0.16, -0.60, 7.30), "paint")
     # chin carburettor intake
-    m.box(A.fus, "carb_intake", M(-0.10, -0.60, 0.95), M(0.10, -0.42, 1.85), "paint", faces={"north": "grille"})
+    m.box(A.fus, "carb_intake", M(-0.10, -0.60, 0.95), M(0.10, -0.42, 1.85), "paint", faces={"north": "intake"})
     # bubble canopy
     ws = st_m([(3.30, 0.26, 0.50, 0.40), (3.62, 0.28, 0.85, 0.40)])
     loft(m, A.fus, "windscreen", ws, "glass", k=0.4)
@@ -348,7 +350,7 @@ def build_p51d():
         side_decal(m, A.fus, f"star_{'left' if side < 0 else 'right'}", fus, mm(6.85), mm(-0.06),
                    (mm(0.86), mm(0.43)), side, "decal_a", k=K)
     tail_wheel(m, A.tail_g, M(0, -0.02, 8.60), M(0, -0.45, 8.72), mm(0.32))
-    return A.finish()
+    return A.finish(gear="in")
 
 
 # ========================================================================================
@@ -382,8 +384,8 @@ def build_bf109g():
               (side * mm(0.30) + mm(0.08), mm(0.50), mm(2.45)), "camo")
     cowl_muzzles(m, A.fus, 0.10, 0.40, 0.95)
     m.box(A.fus, "supercharger_intake", M(-0.53, -0.08, 1.25), M(-0.38, 0.10, 1.95), "camo",
-          faces={"north": "grille"})
-    m.box(A.fus, "oil_cooler", M(-0.15, -0.70, 1.10), M(0.15, -0.50, 1.80), "accent", faces={"north": "grille"})
+          faces={"north": "intake"})
+    m.box(A.fus, "oil_cooler", M(-0.15, -0.70, 1.10), M(0.15, -0.50, 1.80), "accent", faces={"north": "intake"})
     # angular framed canopy
     ws = st_m([(2.62, 0.26, 0.45, 0.36), (2.95, 0.27, 0.80, 0.36)])
     loft(m, A.fus, "windscreen", ws, "glass", k=0.18)
@@ -420,7 +422,7 @@ def build_bf109g():
         _, le, te, th = _interp(wst, (s0 + s1) / 2)
         yb = wing_bottom(wst, top, s1)
         m.box(g, "radiator", (side * s0, yb - mm(0.17), le + mm(0.45)), (side * s1, yb + 1, te - mm(0.45)), "under",
-              faces={"north": "grille"})
+              faces={"north": "intake"})
         m.box(g, "radiator_flap", (side * s0, yb - mm(0.16), te - mm(0.48)), (side * s1, yb - mm(0.06), te - mm(0.22)),
               "under")
         # legs hinge at the wing root and retract outwards
@@ -445,7 +447,7 @@ def build_bf109g():
         side_decal(m, A.fus, f"cross_{'left' if side < 0 else 'right'}", fus, mm(5.65), mm(-0.02), (mm(0.62), mm(0.62)),
                    side, "decal_a", k=K)
     tail_wheel(m, A.tail_g, M(0, 0.02, 7.85), M(0, -0.48, 7.95), mm(0.30))
-    return A.finish()
+    return A.finish(gear="out")
 
 
 # ========================================================================================
@@ -528,7 +530,7 @@ def build_fw190a8():
         side_decal(m, A.fus, f"cross_{'left' if side < 0 else 'right'}", fus, mm(4.75), mm(-0.02), (mm(0.66), mm(0.66)),
                    side, "decal_a", k=K)
     tail_wheel(m, A.tail_g, M(0, 0.04, 7.72), M(0, -0.60, 7.85), mm(0.35))
-    return A.finish()
+    return A.finish(gear="in")
 
 
 # ========================================================================================
@@ -558,7 +560,7 @@ def build_yak3():
     rad = st_m([(3.45, 0.18, -0.50, -0.74), (3.90, 0.20, -0.50, -0.78), (4.60, 0.19, -0.46, -0.72),
                 (5.10, 0.12, -0.40, -0.52)])
     loft(m, A.fus, "radiator_scoop", rad, k=0.3)
-    m.box(A.fus, "radiator_intake", M(-0.15, -0.72, 3.44), M(0.15, -0.53, 3.50), "paint_dk", faces={"north": "grille"})
+    m.box(A.fus, "radiator_intake", M(-0.15, -0.72, 3.44), M(0.15, -0.53, 3.50), "paint_dk", faces={"north": "intake"})
     cowl_muzzles(m, A.fus, 0.12, 0.39, 0.95)
     for side in (-1, 1):
         m.box(A.fus, "cowl_gun_trough", (side * mm(0.12) - 1, mm(0.36), mm(0.95)), (side * mm(0.12) + 1, mm(0.41), mm(1.70)),
@@ -592,7 +594,7 @@ def build_yak3():
         sn = "left" if side < 0 else "right"
         _, le, te, th = _interp(wst, mm(0.55))
         m.box(g, "root_intake", (side * mm(0.38), top - th * 0.75, le - 0.3), (side * mm(0.72), top - th * 0.25, le + 2.0),
-              "paint_dk", faces={"north": "grille"})
+              "paint_dk", faces={"north": "intake"})
         main_gear(m, g, side, M(side * 1.05, -0.60, 2.55), M(side * 1.17, -1.38, 2.30), mm(0.60), mm(0.16))
     wst_l = [(-s, *r) for s, *r in wst]
     for side, sst in ((-1, wst_l), (1, wst)):
@@ -609,7 +611,7 @@ def build_yak3():
         side_decal(m, A.fus, f"star_{'left' if side < 0 else 'right'}", fus, mm(5.85), mm(0.01), (mm(0.52), mm(0.52)),
                    side, "decal_a", k=K)
     tail_wheel(m, A.tail_g, M(0, -0.02, 7.55), M(0, -0.36, 7.65), mm(0.28))
-    return A.finish()
+    return A.finish(gear="in")
 
 
 # ========================================================================================
@@ -692,7 +694,7 @@ def build_a6m5():
         side_decal(m, A.fus, f"hinomaru_{'left' if side < 0 else 'right'}", fus, mm(5.80), mm(0.04),
                    (mm(0.52), mm(0.52)), side, "decal_a", k=K)
     tail_wheel(m, A.tail_g, M(0, 0.04, 8.10), M(0, -0.44, 8.22), mm(0.28))
-    return A.finish()
+    return A.finish(gear="in")
 
 
 ALL = {

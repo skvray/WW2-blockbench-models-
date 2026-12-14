@@ -1,6 +1,4 @@
 """Reusable vehicle parts built on bbgen.Model (all dimensions in Blockbench units, 16 = 1 m)."""
-import math
-
 from bbgen import track_links
 
 SIDES = (("left", -1), ("right", 1))
@@ -117,7 +115,7 @@ def jerrycan(m, parent, center, mat="paint_dk"):
 
 def shovel(m, parent, p0, p1, axis_x=False):
     """Shovel lying flat along Z (or X) between p0 and p1 (3D)."""
-    (x0, y0, z0), (x1, y1, z1) = p0, p1
+    (x0, y0, z0), (x1, _, z1) = p0, p1
     if axis_x:
         m.box(parent, "shovel_handle", (x0, y0, z0 - 0.35), (x1 - 3.2, y0 + 0.7, z0 + 0.35), "wood")
         m.box(parent, "shovel_blade", (x1 - 3.2, y0, z0 - 1.3), (x1, y0 + 0.4, z0 + 1.3), "steel")
