@@ -146,7 +146,9 @@ def _fit(cluster, D, M):
     no_turn = np.isin(allowed, ORIENT_NO_TURN)
     if (err[no_turn] <= DELTA).any():
         err = np.where(no_turn, err, np.inf)
-    k = int(np.argmin(err))
+    # equivalent orientations (a box at -45 deg, or at +45 deg with two sides swapped) fit
+    # equally well: take the first in a fixed order, not whichever wins by rounding noise
+    k = int(np.flatnonzero(err <= err.min() + 1e-7)[0])
     return int(allowed[k]), float(err[k])
 
 
@@ -157,7 +159,9 @@ def _new_faces(cube, p_idx, old_uv):
     faces, fix, moved = {}, {}, {}
     lo, hi = np.array(cube.frm, float), np.array(cube.to, float)
     h = (hi - lo) / 2
-    hn = np.abs(P) @ h
+    # new half sizes: the old ones in the new axis order (exact, no arithmetic, so the face
+    # sizes the painter rounds to whole pixels are the same on every machine)
+    hn = np.array([h[int(np.argmax(np.abs(P[i])))] for i in range(3)])
     for f, mat in cube.faces.items():
         ax, sg = NORMAL[f]
         n = P[:, ax] * sg
@@ -249,6 +253,7 @@ def _snap_bone(m, bone, pieces, M, report):
                 m._face_moved[cube.uuid] = moved
                 cw = piv + dR @ (p.c - piv)                     # new centre in the bone's frame
                 cl_ = cw if q is None else q + D.T @ (cw - q)   # ... in the holder's frame
+                cl_ = np.round(cl_, 4)                          # the precision files store
                 cube.frm = list(cl_ - hn)
                 cube.to = list(cl_ + hn)
                 cube.origin = list(cl_)
