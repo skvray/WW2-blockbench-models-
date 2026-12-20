@@ -6,6 +6,8 @@ Fourteen WW2 models for Blockbench, made for Minecraft servers: four tanks, four
 
 ![fighter planes](previews/overview_fighters.png)
 
+Ready-to-use copies for the **BetterModel** and **ModelEngine** server plugins are in `plugin/` (see [Using them on a server](#using-them-on-a-server)), and every model's starter animations are shown as GIFs under [Animated previews](#animated-previews).
+
 | Model | File | Cubes | Notes |
 |---|---|---|---|
 | M4A3 Sherman (75mm) | `models/tanks/m4a3_sherman.bbmodel` | 768 | VVSS bogies, .50 cal on cupola, olive drab, stars |
@@ -23,7 +25,7 @@ Fourteen WW2 models for Blockbench, made for Minecraft servers: four tanks, four
 | Yakovlev Yak-3 | `models/fighters/yak3.bbmodel` | 548 | VVS grey over light blue, red spinner; wing-root intakes, ventral radiator |
 | Mitsubishi A6M5 Zero | `models/fighters/a6m5_zero.bbmodel` | 585 | IJN dark green over grey, black cowling, yellow leading-edge ID stripes |
 
-Previews from four angles for each model are in `previews/`. Every file has been loaded and checked in the Blockbench web app (version 5.2.4): models, both textures and all animations load, and the animations play as intended.
+Previews from four angles for each model are in `previews/`, and animated ones in `previews/anim/`. Every file has been loaded and checked in the Blockbench web app (version 5.2.4): models, both textures and all animations load, and the animations play as intended.
 
 ## Conventions
 
@@ -115,14 +117,48 @@ Plane gear retraction (rotation of `gear_left` / `gear_right` about Z, roughly 8
 
 The wings have no wheel wells, so retracted wheels sit flush under the wing.
 
-The `seat_*` and `muzzle_*` bones are empty markers at crew positions and gun muzzles. Rename them to whatever your mount plugin expects (ModelEngine, for example, uses bone-name prefixes for seats). Bone names are unique within each model.
+The `seat_*` and `muzzle_*` bones are empty markers at crew positions and gun muzzles. The copies in `plugin/` already have the seats renamed for BetterModel and ModelEngine (below). Bone names are unique within each model.
+
+### Animated previews
+
+Each GIF plays all of the model's starter animations in order (long loops are sped up to fit).
+
+| | | |
+|---|---|---|
+| ![M4A3 Sherman](previews/anim/m4a3_sherman.gif) | ![Panzer IV H](previews/anim/panzer_iv_h.gif) | ![Tiger I](previews/anim/tiger_i.gif) |
+| ![T-34-85](previews/anim/t34_85.gif) | ![Flak 36](previews/anim/flak_36_88mm.gif) | ![Pak 40](previews/anim/pak_40_75mm.gif) |
+| ![M2A1 howitzer](previews/anim/m2a1_105mm_howitzer.gif) | ![ZiS-3](previews/anim/zis_3_76mm.gif) | ![Spitfire Mk IX](previews/anim/spitfire_mk9.gif) |
+| ![P-51D Mustang](previews/anim/p51d_mustang.gif) | ![Bf 109 G-6](previews/anim/bf109_g6.gif) | ![Fw 190 A-8](previews/anim/fw190_a8.gif) |
+| ![Yak-3](previews/anim/yak3.gif) | ![A6M5 Zero](previews/anim/a6m5_zero.gif) | |
 
 ## Using them on a server
 
-These are source models. Import them with your entity-model plugin (ModelEngine, BetterModel, etc.) as you would any Generic Model. Two things to know:
+`models/` holds plugin-neutral source models. `plugin/` holds copies with the seat bones (and, for ModelEngine, a hitbox) already tagged, so they can be dropped straight into the plugin:
 
-1. **Size:** the tanks are about 6–9 m long and the fighters 9–11 m across at true scale. Java item models limit how big a single bone can be, so plugins either scale big bones down or reject them. If yours complains, scale the model down in Blockbench (*Transform → Scale*) or split the `hull` (or `fuselage` and wing) bones.
-2. **Cube rotations:** sloped armour, track links and trails use free angles. Some are multi-axis, and around 10–25 % of the cubes in each tank and gun aren't single-axis multiples of 22.5°. The planes use far more: their curved fuselages, tapered wings and propeller blades put about 55–65 % of their cubes at free angles. Generic Model format supports this. Plugins that bake cubes into vanilla Java item models may not; check your plugin's docs, especially before using the planes. The validator prints the count per model.
+| Plugin | Copy from | Into | Controlling seat | Other seats | Hitbox |
+|---|---|---|---|---|---|
+| [BetterModel](https://github.com/toxicity188/BetterModel) | `plugin/bettermodel/<category>/` | `plugins/BetterModel/models/` | `p_seat_driver` | `sp_seat_loader`, … | the entity's own |
+| ModelEngine R4 | `plugin/modelengine/<category>/` | `plugins/ModelEngine/blueprints/` | `mount` | `p_seat_loader`, … | `hitbox` bone |
+
+* The controlling seat is the driver in the tanks, the pilot in the planes and the gun layer on the artillery (the traverse layer on the Flak 36). Everything else is a passenger seat.
+* ModelEngine's `hitbox` bone holds one hidden cube. Its width is the narrower side of the model's footprint and its height the model's height (aerials left out). The bone's pivot sets the eye height: the controlling seat plus 10 px. Widen it, or add `ob_` oriented sub-hitboxes, if you want the whole hull or wingspan to be hittable.
+* Bones, uuids and animations are otherwise the same as in `models/`, so the starter animations play unchanged. No other bone name starts with a plugin tag.
+* `python tools/export_plugin.py` rewrites `plugin/` from `models/`, so run it after editing a model.
+
+The BetterModel tags were taken from its source code (`BoneTags`). The ModelEngine names follow its wiki (*Bone Behaviors*: `mount` for the driver, `p_` for passengers, a `hitbox` bone for the main hitbox). Neither set has been tested on a live server yet.
+
+Things to know:
+
+1. **Size:** the tanks are about 6–9 m long and the fighters 9–11 m across at true scale. Java item models limit how big a single bone can be. BetterModel scales large bones down and back up again for display. Other plugins may reject them instead. If yours complains, scale the model down in Blockbench (*Transform → Scale*) or split the `hull` (or `fuselage` and wing) bones.
+2. **Cube rotations:** sloped armour, track links and trails use free angles. Some are multi-axis, and around 10–25 % of the cubes in each tank and gun aren't single-axis multiples of 22.5°. The planes use far more: their curved fuselages, tapered wings and propeller blades put about 55–65 % of their cubes at free angles. Generic Model format supports this. BetterModel handles it by giving each bone one display entity per group of cubes that share a rotation (up to a vanilla 22.5° step). `tools/export_plugin.py` prints an estimate of the display entities per model:
+
+   | Models | Display entities per model (estimate) |
+   |---|---|
+   | Flak 36, M2A1, Pak 40, ZiS-3 | 14–21 |
+   | Sherman, T-34-85, Tiger I, Panzer IV | 79–108 |
+   | Bf 109, Zero, Yak-3, Fw 190, P-51D, Spitfire | 209–264 |
+
+   So the planes cost about two to three tanks each. Keep that in mind if many will be on screen at once. Whether ModelEngine accepts free rotations depends on its version and settings, so check its docs before using the planes with it.
 
 ## Rebuilding / editing
 
@@ -134,6 +170,8 @@ python tools/build_all.py              # every model + textures + previews + ove
 python tools/build_all.py tiger_i yak3 # just these
 python tools/build_all.py --no-preview # skip the (slow) preview renders
 python tools/validate.py               # check every .bbmodel
+python tools/export_plugin.py          # refresh the BetterModel / ModelEngine copies in plugin/
+python tools/render_anim.py            # animated GIFs in previews/anim/ (slow: about a minute per model)
 ```
 
 All three kinds of model share one toolkit in `tools/`. The validator checks each file's structure (outliner references, UUIDs, bone names, UV ranges, texture sizes) and its animations (every animator points at a real bone, keyframes are inside the animation, values are numbers). It also checks each model in world space:
@@ -143,7 +181,7 @@ All three kinds of model share one toolkit in `tools/`. The validator checks eac
 * every moving part pivots on itself (tank guns pivot on trunnions just behind the mantlet);
 * the propeller clears the ground at any blade angle.
 
-A GitHub Actions workflow (`.github/workflows/validate.yml`) runs the linter and the validator on every push and pull request. It then rebuilds the models and checks they still match the committed files (`tools/compare_models.py`).
+A GitHub Actions workflow (`.github/workflows/validate.yml`) runs the linter and the validator on every push and pull request, and checks that `plugin/` is up to date with `models/`. It then rebuilds the models and checks they still match the committed files (`tools/compare_models.py`).
 
 | File | Purpose |
 |---|---|
@@ -159,6 +197,8 @@ A GitHub Actions workflow (`.github/workflows/validate.yml`) runs the linter and
 | `tools/render_preview.py` | standalone software renderer for the preview images (can also pose animations) |
 | `tools/validate.py` | structure, world-space and animation checks |
 | `tools/compare_models.py` | compares rebuilt models with the committed ones |
+| `tools/export_plugin.py` | writes the BetterModel and ModelEngine copies in `plugin/` and estimates BetterModel display entities |
+| `tools/render_anim.py` | renders the animated GIF previews |
 
 You can also edit the `.bbmodel` files directly in Blockbench. Re-running the generator will overwrite those edits.
 

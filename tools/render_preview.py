@@ -121,12 +121,17 @@ def load(path, pose=None):
     return tris, texs, None, data
 
 
-def render(tris, texs, _unused, yaw, pitch, W, H, ss=2, light=(-0.45, 0.8, -0.4)):
+def view_bounds(tris, yaw, pitch):
+    """(min, max) of the model in view space; pass several merged ones to render() as `bounds`
+    to keep the framing fixed across animation frames."""
+    v = np.array([t[0] for t in tris]).reshape(-1, 3) @ (rx(pitch) @ ry(-yaw)).T
+    return v.min(0), v.max(0)
+
+
+def render(tris, texs, _unused, yaw, pitch, W, H, ss=2, light=(-0.45, 0.8, -0.4), bounds=None):
     W2, H2 = W * ss, H * ss
     cam = rx(pitch) @ ry(-yaw)  # world -> view (looking down -z in view space)
-    pts = np.array([t[0] for t in tris]).reshape(-1, 3)
-    v = pts @ cam.T
-    mn, mx = v.min(0), v.max(0)
+    mn, mx = bounds if bounds is not None else view_bounds(tris, yaw, pitch)
     scale = 0.9 * min(W2 / (mx[0] - mn[0]), H2 / (mx[1] - mn[1]))
     cxy = (mn[:2] + mx[:2]) / 2
     zbuf = np.full((H2, W2), -1e9, np.float32)
