@@ -6,7 +6,12 @@ Fourteen WW2 models for Blockbench, made for Minecraft servers: four tanks, four
 
 ![fighter planes](previews/overview_fighters.png)
 
-Ready-to-use copies for the **BetterModel** and **ModelEngine** server plugins are in `plugin/` (see [Using them on a server](#using-them-on-a-server)), and every model's starter animations are shown as GIFs under [Animated previews](#animated-previews).
+Every model comes in two versions:
+
+* **Full** (`models/`): the detailed source models.
+* **Lightweight** (`lite/models/`): the same models rebuilt for busy servers. They use 5–33 display entities instead of 14–264, and every cube is at an angle Minecraft supports (see [Lightweight versions](#lightweight-versions)).
+
+Ready-to-use copies of both for the **BetterModel** and **ModelEngine** server plugins are in `plugin/` and `lite/plugin/` (see [Using them on a server](#using-them-on-a-server)). Every model's starter animations are shown as GIFs under [Animated previews](#animated-previews).
 
 | Model | File | Cubes | Notes |
 |---|---|---|---|
@@ -121,7 +126,7 @@ The `seat_*` and `muzzle_*` bones are empty markers at crew positions and gun mu
 
 ### Animated previews
 
-Each GIF plays all of the model's starter animations in order (long loops are sped up to fit).
+Each GIF plays all of the model's starter animations in order (long loops are sped up to fit). The lightweight versions have their own in `lite/previews/anim/`.
 
 | | | |
 |---|---|---|
@@ -131,26 +136,60 @@ Each GIF plays all of the model's starter animations in order (long loops are sp
 | ![P-51D Mustang](previews/anim/p51d_mustang.gif) | ![Bf 109 G-6](previews/anim/bf109_g6.gif) | ![Fw 190 A-8](previews/anim/fw190_a8.gif) |
 | ![Yak-3](previews/anim/yak3.gif) | ![A6M5 Zero](previews/anim/a6m5_zero.gif) | |
 
+## Lightweight versions
+
+Entity-model plugins show every bone as a display entity. A bone needs one display for its cubes, plus one more for every extra angle among them that Minecraft can't show in a single item model. Minecraft only accepts no rotation, or 22.5° or 45° about one axis. The full models use many free angles (sloped armour, curved fuselages, tapered wings), so they need a lot of displays. Most of those displays are bones that never move. `lite/` holds copies rebuilt to need as few displays as possible:
+
+| Model | Displays, full (estimate) | Displays, lightweight |
+|---|---|---|
+| M4A3 Sherman | ~79 | 15 |
+| Panzer IV H | ~108 | 13 |
+| Tiger I | ~100 | 14 |
+| T-34-85 | ~79 | 14 |
+| Flak 36 | ~14 | 5 |
+| Pak 40 | ~20 | 11 |
+| M2A1 howitzer | ~19 | 11 |
+| ZiS-3 | ~21 | 11 |
+| Spitfire Mk IX | ~264 | 28 |
+| P-51D Mustang | ~240 | 33 |
+| Bf 109 G-6 | ~209 | 31 |
+| Fw 190 A-8 | ~221 | 32 |
+| Yak-3 | ~218 | 26 |
+| A6M5 Zero | ~211 | 31 |
+
+What changes (`tools/lite.py` does this from the full models when they are built):
+
+* **Every cube rotation is one Minecraft accepts**, so each bone with cubes is exactly one display. Plugins that only accept vanilla rotations can load these models too. Cubes keep their size, position, paint and markings. Their angles are snapped to the nearest one Minecraft can show. A part whose cubes share an angle (a sloped plate with its bolts and markings) is snapped as one piece, so it stays together. No corner of any cube moves more than 0.75 px (0.05 m) from the full model; the validator checks this. Where snapping would move a part further than that, the part goes into a static sub-bone named `<bone>_part<n>` that keeps its exact angle.
+* **Parts that never move are merged** into the nearest animated bone above them, or into the body (`hull`, `fuselage` or the gun's root bone). Tracks, suspension, wings and tail are part of the body. Bones that end up empty are removed.
+* **All animations are kept**, with one exception: the tanks' road wheels and return rollers are now part of the suspension, so `drive` turns only the sprockets and idlers. Bone names, pivots and keyframes are the same as in the full models.
+* **Faces hidden inside other cubes have no texture** (Minecraft skips them), and cubes with nothing left to show are removed.
+
+The lightweight files are named `<model>_lite` (for example `tiger_i_lite.bbmodel`), so both versions can be installed side by side. Up close, a few long, thin pieces may stand out from the surface by up to half a pixel. At normal viewing distance the two versions look the same:
+
+![lightweight overview](lite/previews/overview.png)
+
+![lightweight fighter planes](lite/previews/overview_fighters.png)
+
 ## Using them on a server
 
-`models/` holds plugin-neutral source models. `plugin/` holds copies with the seat bones (and, for ModelEngine, a hitbox) already tagged, so they can be dropped straight into the plugin:
+`models/` and `lite/models/` hold plugin-neutral source models. `plugin/` and `lite/plugin/` hold copies with the seat bones (and, for ModelEngine, a hitbox) already tagged, so they can be dropped straight into the plugin. For a busy server, use the lightweight copies in `lite/plugin/`:
 
 | Plugin | Copy from | Into | Controlling seat | Other seats | Hitbox |
 |---|---|---|---|---|---|
-| [BetterModel](https://github.com/toxicity188/BetterModel) | `plugin/bettermodel/<category>/` | `plugins/BetterModel/models/` | `p_seat_driver` | `sp_seat_loader`, … | the entity's own |
-| ModelEngine R4 | `plugin/modelengine/<category>/` | `plugins/ModelEngine/blueprints/` | `mount` | `p_seat_loader`, … | `hitbox` bone |
+| [BetterModel](https://github.com/toxicity188/BetterModel) | `lite/plugin/bettermodel/<category>/` (or `plugin/…`) | `plugins/BetterModel/models/` | `p_seat_driver` | `sp_seat_loader`, … | the entity's own |
+| ModelEngine R4 | `lite/plugin/modelengine/<category>/` (or `plugin/…`) | `plugins/ModelEngine/blueprints/` | `mount` | `p_seat_loader`, … | `hitbox` bone |
 
 * The controlling seat is the driver in the tanks, the pilot in the planes and the gun layer on the artillery (the traverse layer on the Flak 36). Everything else is a passenger seat.
 * ModelEngine's `hitbox` bone holds one hidden cube. Its width is the narrower side of the model's footprint and its height the model's height (aerials left out). The bone's pivot sets the eye height: the controlling seat plus 10 px. Widen it, or add `ob_` oriented sub-hitboxes, if you want the whole hull or wingspan to be hittable.
-* Bones, uuids and animations are otherwise the same as in `models/`, so the starter animations play unchanged. No other bone name starts with a plugin tag.
-* `python tools/export_plugin.py` rewrites `plugin/` from `models/`, so run it after editing a model.
+* Bones, uuids and animations are otherwise the same as in `models/` (or `lite/models/`), so the starter animations play unchanged. No other bone name starts with a plugin tag.
+* `python tools/export_plugin.py` rewrites `plugin/` and `lite/plugin/` from `models/` and `lite/models/`, so run it after editing a model.
 
 The BetterModel tags were taken from its source code (`BoneTags`). The ModelEngine names follow its wiki (*Bone Behaviors*: `mount` for the driver, `p_` for passengers, a `hitbox` bone for the main hitbox). Neither set has been tested on a live server yet.
 
 Things to know:
 
 1. **Size:** the tanks are about 6–9 m long and the fighters 9–11 m across at true scale. Java item models limit how big a single bone can be. BetterModel scales large bones down and back up again for display. Other plugins may reject them instead. If yours complains, scale the model down in Blockbench (*Transform → Scale*) or split the `hull` (or `fuselage` and wing) bones.
-2. **Cube rotations:** sloped armour, track links and trails use free angles. Some are multi-axis, and around 10–25 % of the cubes in each tank and gun aren't single-axis multiples of 22.5°. The planes use far more: their curved fuselages, tapered wings and propeller blades put about 55–65 % of their cubes at free angles. Generic Model format supports this. BetterModel handles it by giving each bone one display entity per group of cubes that share a rotation (up to a vanilla 22.5° step). `tools/export_plugin.py` prints an estimate of the display entities per model:
+2. **Cube rotations (full models):** sloped armour, track links and trails use free angles. Some are multi-axis, and around 10–25 % of the cubes in each tank and gun aren't single-axis multiples of 22.5°. The planes use far more: their curved fuselages, tapered wings and propeller blades put about 55–65 % of their cubes at free angles. Generic Model format supports this. BetterModel handles it by giving each bone one display entity per group of cubes that share a rotation (up to a vanilla 22.5° step). `tools/export_plugin.py` prints an estimate of the display entities per model:
 
    | Models | Display entities per model (estimate) |
    |---|---|
@@ -158,7 +197,7 @@ Things to know:
    | Sherman, T-34-85, Tiger I, Panzer IV | 79–108 |
    | Bf 109, Zero, Yak-3, Fw 190, P-51D, Spitfire | 209–264 |
 
-   So the planes cost about two to three tanks each. Keep that in mind if many will be on screen at once. Whether ModelEngine accepts free rotations depends on its version and settings, so check its docs before using the planes with it.
+   So the planes cost about two to three tanks each. Keep that in mind if many will be on screen at once. Whether ModelEngine accepts free rotations depends on its version and settings, so check its docs before using the planes with it. The [lightweight versions](#lightweight-versions) avoid both problems: they need 5–33 displays each and use only rotations Minecraft accepts.
 
 ## Rebuilding / editing
 
@@ -166,12 +205,12 @@ The models are generated by Python scripts, so proportions, colours and markings
 
 ```bash
 pip install -r requirements.txt
-python tools/build_all.py              # every model + textures + previews + overview images
-python tools/build_all.py tiger_i yak3 # just these
+python tools/build_all.py              # every model (full and lightweight) + textures + previews + overviews
+python tools/build_all.py tiger_i yak3 # just these (both versions)
 python tools/build_all.py --no-preview # skip the (slow) preview renders
 python tools/validate.py               # check every .bbmodel
-python tools/export_plugin.py          # refresh the BetterModel / ModelEngine copies in plugin/
-python tools/render_anim.py            # animated GIFs in previews/anim/ (slow: about a minute per model)
+python tools/export_plugin.py          # refresh the BetterModel / ModelEngine copies in plugin/ and lite/plugin/
+python tools/render_anim.py            # animated GIFs in previews/anim/ and lite/previews/anim/ (slow: about a minute per model)
 ```
 
 All three kinds of model share one toolkit in `tools/`. The validator checks each file's structure (outliner references, UUIDs, bone names, UV ranges, texture sizes) and its animations (every animator points at a real bone, keyframes are inside the animation, values are numbers). It also checks each model in world space:
@@ -181,7 +220,9 @@ All three kinds of model share one toolkit in `tools/`. The validator checks eac
 * every moving part pivots on itself (tank guns pivot on trunnions just behind the mantlet);
 * the propeller clears the ground at any blade angle.
 
-A GitHub Actions workflow (`.github/workflows/validate.yml`) runs the linter and the validator on every push and pull request, and checks that `plugin/` is up to date with `models/`. It then rebuilds the models and checks they still match the committed files (`tools/compare_models.py`).
+For the lightweight models it also checks that every cube rotation is one Minecraft accepts, and that every cube is within 0.75 px of the same cube in the full model. It also checks that each lightweight animation matches the full model's, minus the bones that were merged.
+
+A GitHub Actions workflow (`.github/workflows/validate.yml`) runs the linter and the validator on every push and pull request, and checks that `plugin/` and `lite/plugin/` are up to date with the models. It then rebuilds the models and checks they still match the committed files (`tools/compare_models.py`).
 
 | File | Purpose |
 |---|---|
@@ -193,14 +234,23 @@ A GitHub Actions workflow (`.github/workflows/validate.yml`) runs the linter and
 | `tools/tanks.py`, `tools/artillery.py` | the tanks and guns |
 | `tools/aircraft.py` | fuselage lofts, wings and tail surfaces, propeller, landing gear, ground-attitude solver |
 | `tools/planes.py` | the six fighters |
-| `tools/build_all.py` | builds every model, texture and preview |
+| `tools/build_all.py` | builds every model (both versions), texture and preview |
+| `tools/lite.py` | turns a full model into its lightweight version |
 | `tools/render_preview.py` | standalone software renderer for the preview images (can also pose animations) |
 | `tools/validate.py` | structure, world-space and animation checks |
 | `tools/compare_models.py` | compares rebuilt models with the committed ones |
-| `tools/export_plugin.py` | writes the BetterModel and ModelEngine copies in `plugin/` and estimates BetterModel display entities |
+| `tools/export_plugin.py` | writes the BetterModel and ModelEngine copies in `plugin/` and `lite/plugin/`, and counts BetterModel display entities |
 | `tools/render_anim.py` | renders the animated GIF previews |
 
-You can also edit the `.bbmodel` files directly in Blockbench. Re-running the generator will overwrite those edits.
+You can also edit the `.bbmodel` files directly in Blockbench. Re-running the generator will overwrite those edits. If you edit a lightweight model by hand, keep cube rotations to 0, ±22.5 or ±45° about one axis, or it will need extra display entities again.
+
+Folder layout:
+
+| Folder | Contents |
+|---|---|
+| `models/`, `textures/`, `previews/`, `plugin/` | full models, their textures, preview images and plugin-ready copies |
+| `lite/models/`, `lite/textures/`, `lite/previews/`, `lite/plugin/` | the same for the lightweight versions |
+| `tools/` | the generator, validator and helper scripts |
 
 ## Accuracy notes
 

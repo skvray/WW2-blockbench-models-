@@ -21,7 +21,7 @@ jobs:
         run: python -m pyflakes tools
       - name: Check every model
         run: python tools/validate.py
-      - name: Check the plugin copies are up to date
+      - name: Check the plugin copies (full and lightweight) are up to date
         run: python tools/export_plugin.py --check
       - name: Rebuild and compare with the committed models
         run: |

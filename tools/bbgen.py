@@ -528,6 +528,10 @@ class Model:
         self.split_y = None          # fuselage side faces below this height get the under colour
         self.surface_cubes = set()   # wing/tail cubes: lower half of edge faces get the under colour
         self.attitude = None         # root bone whose rotation (ground attitude) painting ignores
+        self._face_override = {}     # {(cube uuid, face): (uv, rotation)} used by lite models
+        self.omit_hidden = False     # lite models: buried faces get no texture at all
+        self.fixed_hidden = None     # buried faces worked out elsewhere (lite models)
+        self.hidden = set()
 
     def group_by_name(self, name):
         def walk(items):
@@ -879,6 +883,14 @@ class Model:
         key = (c.uuid, f)
         if key in self._paint_uv:
             return {"uv": self._paint_uv[key], "texture": 1}
+        if self.omit_hidden and key in self.hidden:
+            return {"uv": [0, 0, 0, 0], "texture": None}
+        if key in self._face_override:
+            uv, rot = self._face_override[key]
+            out = {"uv": [r6(v) for v in uv], "texture": 0}
+            if rot:
+                out["rotation"] = rot
+            return out
         return {"uv": self._face_uv(c, f, m), "texture": 0}
 
     def to_json(self, tex_png_b64, tex_name, extra=None):
@@ -937,7 +949,7 @@ class Model:
         extra = None
         if self.elements:
             from paint import paint_faces
-            self.hidden = self.buried_faces()
+            self.hidden = self.buried_faces() if self.fixed_hidden is None else self.fixed_hidden
             pimg, self._paint_uv = paint_faces(self, self.elements, img, PALETTES[self.palette], self.seed,
                                                skip=self.hidden)
             ppath = texture_path[:-4] + "_panels.png"

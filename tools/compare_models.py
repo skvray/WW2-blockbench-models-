@@ -1,6 +1,7 @@
 """Check that the committed models still match what the scripts build.
 
-Run after `python tools/build_all.py --no-preview`: every models/*/*.bbmodel in the working tree
+Run after `python tools/build_all.py --no-preview`: every models/*/*.bbmodel and lite/models/*/*.bbmodel
+in the working tree
 is compared with the version committed at HEAD (or the git revision given as the argument).
 Numbers may differ by up to 0.002 units and texture pixels by 1 step, so different numpy /
 Pillow / zlib versions don't cause false alarms; anything bigger is reported.
@@ -52,7 +53,8 @@ def diff(a, b, path, out):
 
 def main(rev="HEAD"):
     bad = 0
-    files = sorted(glob.glob(os.path.join(ROOT, "models", "*", "*.bbmodel")))
+    files = (sorted(glob.glob(os.path.join(ROOT, "models", "*", "*.bbmodel")))
+             + sorted(glob.glob(os.path.join(ROOT, "lite", "models", "*", "*.bbmodel"))))
     for f in files:
         rel = os.path.relpath(f, ROOT)
         try:

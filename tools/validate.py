@@ -1,4 +1,5 @@
-"""Structural, world-space and animation checks for every .bbmodel in models/ (run from anywhere).
+"""Structural, world-space and animation checks for every .bbmodel in models/ and lite/models/
+(run from anywhere).
 
 Checks what Blockbench's bbmodel codec relies on: meta/format fields, every element referenced
 exactly once by the outliner, unique UUIDs, unique bone (group) names, valid texture indices,
@@ -16,6 +17,12 @@ World-space checks, done with every bone rotation applied:
 Animation checks: every animator points at an existing bone of the same name, keyframes are
 inside the animation, values are numbers, loop modes and channels are valid, UUIDs are unique.
 
+Lightweight models (lite/models/) are checked the same way where their bones allow, and also:
+  * every cube rotation is a Minecraft element rotation (none, or 22.5 / 45 deg about one axis),
+  * every cube is within DELTA (lite.py) of the same cube in the full model, in world space,
+  * every lite animation is the full model's animation, minus the bones the lite model merged,
+  * tank tracks reach the ground, plane wheels and tail wheel touch it.
+
 Exit status 1 if any model has an error (used by the GitHub Actions workflow).
 """
 import base64
@@ -30,6 +37,9 @@ import numpy as np
 from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "tools"))
+
+from lite import DELTA, display_count, legal_rotation  # noqa: E402
 
 
 TANK_BONES = ["hull", "track_left", "track_right", "suspension_left", "suspension_right", "turret", "gun", "barrel"]
@@ -90,6 +100,91 @@ def world_points(d, skip=()):
         return acc
     allp = walk(d["outliner"], np.eye(4), [])
     return np.array(allp), pts, mats
+
+
+def element_corners(d):
+    """{element uuid: (name, (8, 3) world-space corners)} with every bone rotation applied."""
+    els = {e["uuid"]: e for e in d["elements"]}
+    out = {}
+
+    def walk(items, M):
+        for it in items:
+            if isinstance(it, str):
+                e = els[it]
+                lo, hi = np.array(e["from"], float), np.array(e["to"], float)
+                Me = M @ _affine(e["origin"], e.get("rotation"))
+                P = np.array([[hi[k] if (i >> k) & 1 else lo[k] for k in range(3)] + [1.0] for i in range(8)])
+                out[it] = (e["name"], (P @ Me.T)[:, :3])
+            else:
+                walk(it.get("children", []), M @ _affine(it["origin"], it.get("rotation")))
+    walk(d["outliner"], np.eye(4))
+    return out
+
+
+def check_lite(d, kind, full_path, errors, notes):
+    """World-space, fidelity and animation checks of a lightweight model against its full model."""
+    names = [b["name"] for b in _bones(d["outliner"])]
+    required = {"tanks": ["hull", "turret", "gun", "barrel"], "artillery": ["carriage", "gun", "barrel"],
+                "fighters": ["plane", "fuselage", "canopy", "propeller", "aileron_left", "aileron_right",
+                             "elevator", "rudder", "gear_left", "gear_right", "seat_pilot"]}[kind]
+    missing = [b for b in required if b not in names]
+    if missing:
+        errors.append(f"missing bones: {', '.join(missing)}")
+        return
+    allp, pts, mats = world_points(d, skip=("spade",))
+    corners = element_corners(d)
+    low = allp[:, 1].min()
+    if low < -0.02:
+        errors.append(f"geometry {low:.2f} units below the ground")
+    if low > 0.3:
+        errors.append(f"model floats {low:.2f} units above the ground")
+    if kind == "tanks":
+        for side, sgn in (("left", -1), ("right", 1)):
+            ys = [P[:, 1].min() for n, P in corners.values() if n.startswith("link_") and sgn * P[:, 0].mean() > 0]
+            if not ys or abs(min(ys)) > 0.3:
+                errors.append(f"{side} track does not reach the ground")
+    if kind == "fighters":
+        for g in ("gear_left", "gear_right"):
+            if abs(pts[g][:, 1].min()) > 0.05:
+                errors.append(f"{g} wheel does not touch the ground")
+        tail = [P[:, 1].min() for n, P in corners.values() if n.startswith("tailwheel_tyre")]
+        if not tail or abs(min(tail)) > 0.05:
+            errors.append("tail wheel does not touch the ground")
+    animated = sorted({an["name"] for a in d.get("animations", []) for an in a["animators"].values()})
+    check_pivots(d, animated, pts, mats, errors)
+
+    # against the full model
+    with open(full_path) as fh:
+        full = json.load(fh)
+    fc = element_corners(full)
+    worst, missing_el = 0.0, 0
+    for u, (n, P) in corners.items():
+        if u not in fc:
+            missing_el += 1
+            continue
+        Q = fc[u][1]
+        dist = np.linalg.norm(P[:, None, :] - Q[None, :, :], axis=2)
+        worst = max(worst, dist.min(1).max(), dist.min(0).max())
+    if missing_el:
+        errors.append(f"{missing_el} cubes are not in the full model")
+    if worst > DELTA + 0.01:
+        errors.append(f"a cube is {worst:.2f} units away from the full model's (limit {DELTA})")
+    full_anims = {a["name"]: a for a in full.get("animations", [])}
+    kept = {b["name"] for b in _bones(d["outliner"])}
+    for a in d.get("animations", []):
+        fa = full_anims.get(a["name"])
+        if fa is None:
+            errors.append(f"animation {a['name']!r} is not in the full model")
+            continue
+        def keys(an):
+            return [{k: v for k, v in kf.items() if k != "uuid"} for kf in an["keyframes"]]
+        want = {an["name"]: keys(an) for an in fa["animators"].values() if an["name"] in kept}
+        have = {an["name"]: keys(an) for an in a["animators"].values()}
+        if want != have or (a["length"], a["loop"]) != (fa["length"], fa["loop"]):
+            errors.append(f"animation {a['name']!r} differs from the full model's")
+    dropped = sorted(set(full_anims) - {a["name"] for a in d.get("animations", [])})
+    notes.append(f"lite: {display_count(d)} display bones, cubes within {worst:.2f} units of the full model"
+                 + (f"; animations not kept: {', '.join(dropped)}" if dropped else ""))
 
 
 def check_aircraft(d, errors, notes):
@@ -239,6 +334,7 @@ def _bones(items):
 def check(path):
     errors, notes = [], []
     kind = os.path.basename(os.path.dirname(path))
+    lite = os.path.basename(os.path.dirname(os.path.dirname(os.path.dirname(path)))) == "lite"
     d = json.load(open(path))
     meta = d.get("meta", {})
     if meta.get("model_format") != "free":
@@ -283,6 +379,8 @@ def check(path):
             if f["texture"] == 0 and (max(u1, u2) > (cu + 1) * 32 + 1e-6 or max(v1, v2) > (cv + 1) * 32 + 1e-6):
                 errors.append(f"uv window crosses a material swatch in {e['name']}.{fn}: {f['uv']}")
         rot = e.get("rotation")
+        if lite and not legal_rotation(rot):
+            errors.append(f"{e['name']}: rotation {rot} is not a Minecraft element rotation")
         if rot:
             nz = [r for r in rot if abs(r) > 1e-6]
             if len(nz) > 1 or any(abs(r / 22.5 - round(r / 22.5)) > 1e-6 for r in nz):
@@ -311,7 +409,14 @@ def check(path):
             errors.append(f"element {els[u]['name']} referenced {seen.get(u, 0)} times")
     free = sum(1 for e in els.values() if e.get("_free_rot"))
     notes.append(f"{len(els)} cubes, {len(bone_names)} bones, {free} cubes with free (non-22.5 / multi-axis) rotation")
-    if not errors:
+    if not errors and lite:
+        if kind not in ("tanks", "artillery", "fighters"):
+            errors.append(f"unknown model folder {kind!r}")
+        else:
+            name = os.path.basename(path)[:-len("_lite.bbmodel")] + ".bbmodel"
+            check_lite(d, kind, os.path.join(ROOT, "models", kind, name), errors, notes)
+        check_animations(d, errors, notes)
+    elif not errors:
         if kind == "fighters":
             check_aircraft(d, errors, notes)
         elif kind in ("tanks", "artillery"):
@@ -323,7 +428,8 @@ def check(path):
 
 
 def main():
-    files = sorted(glob.glob(os.path.join(ROOT, "models", "*", "*.bbmodel")))
+    files = (sorted(glob.glob(os.path.join(ROOT, "models", "*", "*.bbmodel")))
+             + sorted(glob.glob(os.path.join(ROOT, "lite", "models", "*", "*.bbmodel"))))
     bad = 0
     for f in files:
         errors, notes = check(f)

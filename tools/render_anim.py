@@ -1,6 +1,8 @@
 """Render an animated GIF of each model playing all of its animations one after another.
 
-usage: python tools/render_anim.py [model_id ...]      (writes previews/anim/<model_id>.gif)
+usage: python tools/render_anim.py [model_id ...]
+    writes previews/anim/<model_id>.gif, and lite/previews/anim/<model_id>_lite.gif for the
+    lightweight models (give a lite id such as tiger_i_lite to render just that one)
 
 Slow (pure numpy software renderer): about a minute per model, so it is not part of
 build_all.py or CI. Every animation plays once at real speed, except that loops shorter than
@@ -63,16 +65,18 @@ def gif(path, out):
 
 
 def main(argv):
-    files = sorted(glob.glob(os.path.join(ROOT, "models", "*", "*.bbmodel")))
+    files = (sorted(glob.glob(os.path.join(ROOT, "models", "*", "*.bbmodel")))
+             + sorted(glob.glob(os.path.join(ROOT, "lite", "models", "*", "*.bbmodel"))))
     ids = {os.path.basename(f)[:-len(".bbmodel")]: f for f in files}
     unknown = [a for a in argv if a not in ids]
     if unknown:
         print("unknown model id(s): " + ", ".join(unknown))
         return 2
     for ident in argv or ids:
-        out = os.path.join(ROOT, "previews", "anim", ident + ".gif")
+        base = "lite" if ident.endswith("_lite") else ""
+        out = os.path.join(ROOT, base, "previews", "anim", ident + ".gif")
         n = gif(ids[ident], out)
-        print(f"{ident:22s} {n:4d} frames  {os.path.getsize(out) / 1e6:5.2f} MB")
+        print(f"{ident:27s} {n:4d} frames  {os.path.getsize(out) / 1e6:5.2f} MB")
     return 0
 
 

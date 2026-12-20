@@ -102,7 +102,11 @@ def load(path, pose=None):
                 p = np.array([hi[i] if idx[i] else lo[i] for i in range(3)] + [1.0])
                 c.append((Me @ p)[:3])
             u1, v1, u2, v2 = face["uv"]
-            uv = [(u1, v1), (u2, v1), (u1, v2), (u2, v2)]
+            # corners clockwise from top left get UV corner (i - k) mod 4, k = rotation / 90
+            cyc = [(u1, v1), (u2, v1), (u2, v2), (u1, v2)]
+            k = int(face.get("rotation", 0)) // 90
+            tl, tr, br, bl = (cyc[(i - k) % 4] for i in range(4))
+            uv = [tl, tr, bl, br]
             ti = face["texture"]
             tris.append((np.array([c[0], c[1], c[2]]), np.array([uv[0], uv[1], uv[2]]), ti))
             tris.append((np.array([c[1], c[3], c[2]]), np.array([uv[1], uv[3], uv[2]]), ti))

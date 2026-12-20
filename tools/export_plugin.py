@@ -1,4 +1,5 @@
-"""Write server-plugin copies of every model into plugin/<plugin>/<category>/.
+"""Write server-plugin copies of every model into plugin/<plugin>/<category>/, and of every
+lightweight model into lite/plugin/<plugin>/<category>/.
 
 usage: python tools/export_plugin.py [--check]
 
@@ -38,6 +39,7 @@ sys.path.insert(0, HERE)
 ROOT = os.path.dirname(HERE)
 
 from bbgen import euler_to_mat  # noqa: E402
+from lite import display_count  # noqa: E402
 from validate import world_points  # noqa: E402
 
 CONTROL_SEATS = ("seat_driver", "seat_pilot", "seat_gunner_traverse", "seat_gunner")
@@ -164,21 +166,23 @@ def dumps(d):
 
 def main(argv):
     check = "--check" in argv
-    files = sorted(glob.glob(os.path.join(ROOT, "models", "*", "*.bbmodel")))
+    trees = [("", "plugin"), ("lite", os.path.join("lite", "plugin"))]
+    files = [(src, dst, f) for src, dst in trees
+             for f in sorted(glob.glob(os.path.join(ROOT, src, "models", "*", "*.bbmodel")))]
     if not files:
         print("no models found")
         return 1
     stale = []
-    for path in files:
+    for src, dst, path in files:
         folder, name = os.path.split(path)
         cat, ident = os.path.basename(folder), name[:-len(".bbmodel")]
         with open(path, encoding="utf-8") as fh:
             d = json.load(fh)
         check_names(d, path)
-        line = f"{ident:22s}"
+        line = f"{ident:27s}"
         for plugin in PLUGINS:
             out, control, info = export(d, ident, plugin)
-            dest = os.path.join(ROOT, "plugin", plugin, cat, name)
+            dest = os.path.join(ROOT, dst, plugin, cat, name)
             text = dumps(out)
             if check:
                 old = open(dest, encoding="utf-8").read() if os.path.exists(dest) else None
@@ -191,7 +195,15 @@ def main(argv):
             if "hitbox" in info:
                 w, h, eye = info["hitbox"]
                 line += f"  ME hitbox {w / 16:4.1f} x {h / 16:3.1f} m, eye {eye / 16:3.1f} m"
-        line = f"{line}  control seat {control:22s} BetterModel ~{display_estimate(d):3d} displays"
+        if src == "lite":
+            # every cube rotation is a Minecraft one: exactly one display per bone with cubes
+            est, n = display_estimate(d), display_count(d)
+            if est != n:
+                print(f"{ident}: display estimate {est} != bones with cubes {n}")
+                return 1
+            line = f"{line}  control seat {control:22s} BetterModel  {n:3d} displays"
+        else:
+            line = f"{line}  control seat {control:22s} BetterModel ~{display_estimate(d):3d} displays"
         print(line)
     if stale:
         print("out of date (run python tools/export_plugin.py): " + ", ".join(stale))
