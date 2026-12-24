@@ -69,8 +69,9 @@ def build_flak36():
         g = arms[1 if x > 0 else -1] if x else plat
         m.disc(g, "levelling_foot", (x, 0.8, z), 6.6, 1.6, "y", "steel")
         m.disc(g, "levelling_screw", (x, 4.4, z), 1.8, 6.0, "y", "steel_lt", q=2)
-        m.disc(g, "levelling_crank", (x, 9.2, z), 1.2, 1.6, "y", "steel", q=1)
-        m.box(g, "levelling_crank_arm", (x - 1.6, 9.6, z - 0.3), (x + 1.6, 10.2, z + 0.3), "steel")
+        top = 8.2 if x == 0 else 7.4          # top of the longitudinal beam / of the screw
+        m.disc(g, "levelling_crank", (x, top + 0.8, z), 1.2, 1.6, "y", "steel", q=1)
+        m.box(g, "levelling_crank_arm", (x - 1.6, top + 1.2, z - 0.3), (x + 1.6, top + 1.8, z + 0.3), "steel")
     m.disc(plat, "pedestal", (0.0, 10.6, 0.0), 22.0, 4.0, "y", "camo")
     m.disc(plat, "pedestal_ring", (0.0, 12.9, 0.0), 22.6, 0.6, "y", "steel")
     m.box(plat, "step", (-6.0, 8.8, 14.0), (6.0, 9.4, 22.0), "steel", faces={"up": "grille"})
@@ -99,7 +100,7 @@ def build_flak36():
         m.box(car, f"seat_{nm}_pan", (s * 13.0 - 2.0, 18.4, 2.0), (s * 13.0 + 2.0, 19.0, 6.0), "steel")
         m.beam(car, "seat_post", (s * 7.0, 15.0, 4.0), (s * 13.0, 18.4, 4.0), 1.0, 1.0, "steel")
         m.disc(car, f"handwheel_{nm}", (s * 9.4, 23.4, -2.0), 4.6, 0.6, "x", "steel", q=4)
-        m.box(car, "handwheel_handle", (s * 9.9 - 0.3, 25.2, -2.3), (s * 9.9 + 0.3 + s * 1.2, 25.8, -1.7), "wood")
+        m.box(car, "handwheel_handle", (s * 9.7, 25.2, -2.3), (s * 10.9, 25.8, -1.7), "wood")
         m.box(car, "gearbox", (s * 7.0, 20.0, -4.0), (s * 9.0, 25.0, 1.0), "paint_dk")
     m.box(car, "fuze_setter", (7.0, 15.0, 7.0), (12.0, 21.0, 12.0), "paint")
     m.box(car, "fuze_setter_top", (7.6, 21.0, 7.6), (11.4, 22.0, 11.4), "steel")
@@ -111,6 +112,8 @@ def build_flak36():
     gy = 28.0
     gun = m.group("gun", (0, gy, 0.0), car)
     m.box(gun, "cradle", (-4.2, 25.4, -14.0), (4.2, 30.4, 6.0), "camo")
+    for s in (-1, 1):  # trunnion pins carry the cradle in the side plates' bosses
+        m.disc(gun, "trunnion_pin", (s * 4.8, gy, 0.0), 2.4, 1.4, "x", "steel", q=2)
     m.tube(gun, "recuperator", (0, 32.2, -16.0), (0, 32.2, 4.0), 3.2, "paint")
     m.tube(gun, "recoil_brake", (0, 24.2, -12.0), (0, 24.2, 4.0), 2.6, "paint")
     m.box(gun, "breech_ring", (-4.4, 24.6, 6.0), (4.4, 31.4, 14.0), "paint_dk")

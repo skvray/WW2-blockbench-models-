@@ -39,6 +39,7 @@ def main(argv):
             if only and ident not in only:
                 continue
             full = build()
+            full.nudged = full.fix_coplanar()   # the lite model starts from the flicker-free geometry
             lite, report = make_lite(full, folder)
             for version, m in (("full", full), ("lite", lite)):
                 base, suffix = VERSIONS[version]

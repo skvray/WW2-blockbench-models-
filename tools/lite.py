@@ -268,9 +268,10 @@ def _snap_bone(m, bone, pieces, M, report):
     report[bone.name] = (sum(1 for D, mem, _ in groups if mem), worst)
 
 
-def lite_buried_faces(m, rigid, step=0.5, inset=0.05, lift=0.02):
+def lite_buried_faces(m, rigid, step=0.25, inset=0.05, lift=0.02):
     """Like Model.buried_faces, but a face can be hidden by any cube of the same rigid part
-    (a bone together with its static sub-bones). rigid: {group: rigid key}."""
+    (a bone together with its static sub-bones), and sampled twice as densely: a face called
+    hidden here gets no texture at all, so a missed sliver would be a hole. rigid: {group: rigid key}."""
     transparent = set(DECAL_KEYS) | {CLEAR}
     mats = m.cube_matrices()
     parents = _parents(m)
@@ -329,6 +330,7 @@ def make_lite(full, kind, drop_hidden_cubes=True):
     Returns (model, {bone: (displays, largest corner movement)}). drop_hidden_cubes=False keeps
     cubes whose faces are all hidden (for testing the hidden-face test)."""
     m = copy.deepcopy(full)
+    m.nudged = 0
     m.ident = full.ident + "_lite"
     m.title = full.title + " (lite)"
     m._face_override = {}
@@ -391,13 +393,25 @@ def make_lite(full, kind, drop_hidden_cubes=True):
     # 5. hidden faces: left out; cubes with nothing left to show: removed
     parents = _parents(m)
     rigid = {g: (parents[g] if g in m._sub_bones else g) for g in m.groups()}
-    hidden = lite_buried_faces(m, rigid)
-    gone = {c.uuid for c in m.elements if all((c.uuid, f) in hidden for f in c.faces)} if drop_hidden_cubes else set()
-    m.elements = [c for c in m.elements if c.uuid not in gone]
-    for g in m.groups():
-        g.children = [ch for ch in g.children if not (isinstance(ch, Cube) and ch.uuid in gone)]
-    m.fixed_hidden = {k for k in hidden if k[0] not in gone}
-    report["_removed"] = len(gone)
+    # snapping can line faces up: stop them flickering. Moved faces can uncover others and
+    # removed cubes no longer cover anything, so repeat until hidden faces, removals and the
+    # coplanar fixes all settle.
+    report["_removed"] = 0
+    for _ in range(5):
+        hidden = lite_buried_faces(m, rigid)
+        gone = {c.uuid for c in m.elements if all((c.uuid, f) in hidden for f in c.faces)} if drop_hidden_cubes else set()
+        m.elements = [c for c in m.elements if c.uuid not in gone]
+        for g in m.groups():
+            g.children = [ch for ch in g.children if not (isinstance(ch, Cube) and ch.uuid in gone)]
+        hidden = {k for k in hidden if k[0] not in gone}
+        report["_removed"] += len(gone)
+        n = m.fix_coplanar(hidden)
+        m.nudged += n
+        if not n:
+            break
+    else:
+        raise RuntimeError(f"{m.ident}: hidden faces and coplanar fixes do not settle")
+    m.fixed_hidden = hidden
     return m, report
 
 

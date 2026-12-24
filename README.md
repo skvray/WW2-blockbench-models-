@@ -41,6 +41,7 @@ Previews from four angles for each model are in `previews/`, and animated ones i
   * `textures/<model>_panels.png` (128–512 px square): every visible face of every model is painted on its own patch, at 1 px per unit (vanilla Minecraft texel density), in a chunky panel style: dark outlines, lighter top edges, rivets, and camouflage that carries over from one face to the next. The planes also get panel lines and their upper/lower colour split.
   * `textures/<model>.png` (256×256): an 8×8 grid of 32 px material swatches. It holds the national markings, track links, fans, gun muzzles and intakes, plus the faces that are completely buried inside other cubes of the same bone. Those can never be seen, so they take no space on the panel texture.
 * **Plane ground attitude:** the fighters sit on their main wheels and tail wheel. The whole aircraft is pitched nose-up (12–14°) by the rotation of the root `plane` bone; set it to 0 for level flight.
+* **No flickering surfaces:** where two visible faces would lie in the same plane (the stacked layers of a round wheel, a detail flush with a plate, a marking on a panel), the game cannot tell which is in front and the overlap flickers. When a model is built, every such face except the largest is moved out by a multiple of 0.03 px (at most 0.3 px), so the same one is always drawn on top. Markings always end up on top, and undersides that lie on the ground are left alone.
 * **Markings:** generic national insignia only. There are no unit codes, tank or aircraft numbers, and no swastikas on the German aircraft tails.
 * **Rotation:** Blockbench's convention (Euler ZYX, degrees). Positive X rotation of a `gun` bone raises the barrel.
 
@@ -226,7 +227,7 @@ A GitHub Actions workflow (`.github/workflows/validate.yml`) runs the linter and
 
 | File | Purpose |
 |---|---|
-| `tools/bbgen.py` | model builder, materials and paint schemes, insignia, animation and `.bbmodel` writer, buried-face culling |
+| `tools/bbgen.py` | model builder, materials and paint schemes, insignia, animation and `.bbmodel` writer, buried-face culling, flicker fix for faces in the same plane |
 | `tools/paint.py` | paints the panel texture (outlines, highlights, rivets, panel lines, camouflage) |
 | `tools/animations.py` | the starter animations |
 | `tools/parts.py` | wheels, sprockets, idlers, tracks, barrels, muzzle brakes, tools |

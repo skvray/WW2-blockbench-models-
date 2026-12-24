@@ -90,6 +90,8 @@ MATERIALS = [
 DECAL_KEYS = ("decal_a", "decal_b", "decal_c", "decal_d")
 MAT_INDEX = {name: i for i, (name, _) in enumerate(MATERIALS)}
 MAT_MODE = dict(MATERIALS)
+NUDGE = 0.03       # units a face is moved to win a tie with a coplanar face (see resolve_coplanar)
+FACE_AXIS = {"east": 0, "west": 0, "up": 1, "down": 1, "south": 2, "north": 2}
 CLEAR = "clear"  # pseudo material: a fully transparent texel (used for decal plate edges)
 
 
@@ -532,6 +534,7 @@ class Model:
         self.omit_hidden = False     # lite models: buried faces get no texture at all
         self.fixed_hidden = None     # buried faces worked out elsewhere (lite models)
         self.hidden = set()
+        self.nudged = 0              # faces moved by resolve_coplanar at save time
 
     def group_by_name(self, name):
         def walk(items):
@@ -616,6 +619,129 @@ class Model:
                     if inside.any(0).all():
                         hidden.add((c.uuid, f))
         return hidden
+
+    def fix_coplanar(self, hidden=None):
+        """resolve_coplanar() until nothing is left to move (moving faces can line some up with
+        others). Called by save(); call it before deriving another model from this one so both
+        start from the same geometry. Returns the number of faces moved."""
+        if hidden is None:
+            hidden = self.buried_faces() if self.fixed_hidden is None else self.fixed_hidden
+        moved = 0
+        for _ in range(40):
+            n = self.resolve_coplanar(hidden)
+            moved += n
+            if not n:
+                return moved
+        raise RuntimeError(f"{self.ident}: coplanar faces still overlap after 40 passes")
+
+    def resolve_coplanar(self, hidden, step=NUDGE, gap=0.9 * NUDGE, min_area=1e-3):
+        """Stop z-fighting. Where visible faces of different cubes face the same way, overlap and
+        lie less than `gap` units apart, the renderer cannot reliably tell which is in front, so
+        the overlap flickers between the two textures (markings included). The largest face of each overlapping set
+        stays put and the others are moved out (their cube grows), each at least `step` units in
+        front of the faces it overlaps. Undersides lying on the ground are never seen and are left
+        alone, and no face is pushed below the ground. Returns the number of faces moved."""
+        M = self.cube_matrices()
+        transparent = set(DECAL_KEYS) | {CLEAR}
+        recs = []                       # (cube, face, axis, sign)
+        quads, normals = [], []
+        bone_cubes = {}                 # bone -> [(cube, A, t, lo, hi)] of the opaque cubes in it
+        for c in self.elements:
+            R = euler_to_mat(c.rotation) if c.rotation else np.eye(3)
+            o = np.array(c.origin, float)
+            W = M[c.uuid]
+            # rounded so that last-bit differences between maths libraries cannot change any
+            # decision below (the build must give identical files on every machine)
+            A = np.round(W[:3, :3] @ R, 9)
+            t = np.round(W[:3, :3] @ (o - R @ o) + W[:3, 3], 6)
+            lo, hi = np.array(c.frm, float), np.array(c.to, float)
+            if not set(c.faces.values()) & transparent:
+                bone_cubes.setdefault(id(W), []).append((c, A, t, lo + 1e-4, hi - 1e-4))
+            for f, mat in c.faces.items():
+                if mat == CLEAR or (c.uuid, f) in hidden:
+                    continue
+                ax = FACE_AXIS[f]
+                sgn = 1 if f in ("east", "up", "south") else -1
+                u, v = [a for a in range(3) if a != ax]
+                q = np.zeros((4, 3))
+                q[:, ax] = hi[ax] if sgn > 0 else lo[ax]
+                q[:, u] = (lo[u], hi[u], hi[u], lo[u])
+                q[:, v] = (lo[v], lo[v], hi[v], hi[v])
+                if hi[u] - lo[u] < 1e-6 or hi[v] - lo[v] < 1e-6:
+                    continue
+                qw, nw = np.round(q @ A.T + t, 5), A[:, ax] * sgn
+                if nw[1] < -0.5 and qw[:, 1].max() < 0.05:
+                    continue                            # underside lying on the ground: never seen
+                recs.append((c, f, ax, sgn))
+                quads.append(qw)
+                normals.append(nw)
+        if not recs:
+            return 0
+        Q = np.array(quads)
+        N = np.array(normals)
+        off = np.round(np.einsum("ij,ij->i", N, Q[:, 0]), 5)
+        LO, HI = Q.min(1), Q.max(1)
+        area = np.round([math.sqrt(_dot(x, x)) for x in (np.cross(q[1] - q[0], q[3] - q[0]) for q in Q)], 4)
+        nbr = [[] for _ in recs]
+        for i in range(len(recs)):
+            j = np.flatnonzero((np.einsum("ij,j->i", N[i + 1:], N[i]) > 0.9999) & (np.abs(off[i + 1:] - off[i]) < gap)
+                               & np.all(LO[i + 1:] < HI[i] + gap, 1) & np.all(HI[i + 1:] > LO[i] - gap, 1)) + i + 1
+            for k in j:
+                if recs[k][0] is recs[i][0]:
+                    continue
+                ar, poly = _overlap(Q[i], Q[k], N[i])
+                if ar <= min_area:
+                    continue
+                # an overlap hidden under another cube of the same bone cannot flicker
+                P = _poly_samples(poly, N[i]) + (max(off[i], off[k]) - off[i] + 0.02) * N[i]
+                covered = np.zeros(len(P), bool)
+                for c2, A2, t2, lo2, hi2 in bone_cubes.get(id(M[recs[i][0].uuid]), ()):
+                    if c2 is recs[i][0] or c2 is recs[k][0]:
+                        continue
+                    L = np.round(np.einsum("ij,jk->ik", P - t2, A2), 5)
+                    covered |= np.all((L > lo2) & (L < hi2), 1)
+                    if covered.all():
+                        break
+                if covered.all():
+                    continue
+                nbr[i].append(k)
+                nbr[k].append(i)
+        # largest faces first (markings after every surface, so they always end up in front);
+        # each face takes the lowest layer none of its overlaps already has
+        layer = {}
+        marking = [recs[i][0].faces[recs[i][1]] in transparent for i in range(len(recs))]
+        for i in sorted(range(len(recs)), key=lambda i: (marking[i], -float(area[i]), i)):
+            if not nbr[i]:
+                continue
+            used = {layer[k] for k in nbr[i] if k in layer}
+            r = 0
+            while r in used:
+                r += 1
+            layer[i] = r
+        # in layer order, each face goes `step` in front of every overlapping face of a lower layer
+        shift = {}
+        for i, r in sorted(layer.items(), key=lambda kv: (kv[1], kv[0])):
+            if r == 0:
+                shift[i] = 0.0
+                continue
+            below = [off[k] + shift[k] for k in nbr[i] if layer[k] < r]
+            d = max(0.0, max(below) + step - off[i])
+            low = Q[i][:, 1].min()
+            if N[i][1] < -1e-6 and low + d * N[i][1] < 0 <= low + 1e-6:
+                d = 0.0                                 # never push the model into the ground
+            shift[i] = d
+        moved = 0
+        for i, d in sorted(shift.items()):
+            if d == 0.0:
+                continue
+            c, f, ax, sgn = recs[i]
+            d = round(d, 4)
+            if sgn > 0:
+                c.to[ax] += d
+            else:
+                c.frm[ax] -= d
+            moved += 1
+        return moved
 
     # deterministic uuids keep regenerated files diff-friendly in git
     def _uuid(self, tag):
@@ -950,6 +1076,16 @@ class Model:
         if self.elements:
             from paint import paint_faces
             self.hidden = self.buried_faces() if self.fixed_hidden is None else self.fixed_hidden
+            for _ in range(5):
+                n = self.fix_coplanar(self.hidden)
+                self.nudged += n
+                if not n:
+                    break
+                if self.fixed_hidden is not None:
+                    raise RuntimeError(f"{self.ident}: faces moved after the hidden faces were fixed")
+                self.hidden = self.buried_faces()      # moved faces can uncover others
+            else:
+                raise RuntimeError(f"{self.ident}: hidden faces and coplanar fixes do not settle")
             pimg, self._paint_uv = paint_faces(self, self.elements, img, PALETTES[self.palette], self.seed,
                                                skip=self.hidden)
             ppath = texture_path[:-4] + "_panels.png"
@@ -961,6 +1097,73 @@ class Model:
         with open(bbmodel_path, "w") as f:
             json.dump(data, f, separators=(",", ":"))
         return len(self.elements), len(self.group_names)
+
+
+def _overlap_area(a, b, n):
+    """Area shared by two convex coplanar quads a, b (4x3 world points) with normal n."""
+    return _overlap(a, b, n)[0]
+
+
+def _dot(u, v):
+    """3-vector dot product in plain floating point (no BLAS: identical on every machine)."""
+    return float(u[0]) * float(v[0]) + float(u[1]) * float(v[1]) + float(u[2]) * float(v[2])
+
+
+def _unit(v):
+    return np.array(v, float) / math.sqrt(_dot(v, v))
+
+
+def _overlap(a, b, n):
+    """(area, world points of the shared polygon) of two convex coplanar quads with normal n."""
+    t1 = _unit(a[1] - a[0])
+    t2 = np.cross(n, t1)
+    P = [(_dot(p, t1), _dot(p, t2)) for p in a]
+    C = [(_dot(p, t1), _dot(p, t2)) for p in b]
+
+    def signed(poly):
+        return sum(x0 * y1 - x1 * y0 for (x0, y0), (x1, y1) in zip(poly, poly[1:] + poly[:1])) / 2
+    if signed(P) < 0:
+        P = P[::-1]
+    if signed(C) < 0:
+        C = C[::-1]
+    out = P
+    for (cx0, cy0), (cx1, cy1) in zip(C, C[1:] + C[:1]):
+        if not out:
+            break
+        inp, out = out, []
+
+        def side(p):
+            return (cx1 - cx0) * (p[1] - cy0) - (cy1 - cy0) * (p[0] - cx0)
+        for p, q in zip(inp, inp[1:] + inp[:1]):
+            sp, sq = side(p), side(q)
+            if sp >= 0:
+                out.append(p)
+            if (sp >= 0) != (sq >= 0):
+                k = sp / (sp - sq)
+                out.append((p[0] + k * (q[0] - p[0]), p[1] + k * (q[1] - p[1])))
+    if len(out) < 3:
+        return 0.0, None
+    h = _dot(a[0], n)
+    return round(signed(out), 6), np.round([x * t1 + y * t2 + h * n for x, y in out], 5)
+
+
+def _poly_samples(poly, n, step=0.25, inset=0.03):
+    """World points spread over a convex polygon (inset from its edges)."""
+    c = poly.mean(0)
+    edges = np.roll(poly, -1, 0) - poly
+    t1 = _unit(edges[int(np.argmax([_dot(e, e) for e in edges]))])
+    t2 = np.cross(n, t1)
+    P2 = np.round([(_dot(p - c, t1), _dot(p - c, t2)) for p in poly], 6)
+    lo, hi = P2.min(0), P2.max(0)
+    us = np.arange(lo[0] + inset, hi[0] - inset + 1e-9, step) if hi[0] - lo[0] > 2 * inset else np.array([0.0])
+    vs = np.arange(lo[1] + inset, hi[1] - inset + 1e-9, step) if hi[1] - lo[1] > 2 * inset else np.array([0.0])
+    G = np.array([(u, v) for u in us for v in vs] + [(0.0, 0.0)])
+    E = np.roll(P2, -1, 0) - P2
+    orient = 1.0 if float(np.sum(P2[:, 0] * np.roll(P2[:, 1], -1) - np.roll(P2[:, 0], -1) * P2[:, 1])) >= 0 else -1.0
+    inside = np.all(orient * (E[:, 0][None] * (G[:, 1][:, None] - P2[:, 1][None])
+                              - E[:, 1][None] * (G[:, 0][:, None] - P2[:, 0][None])) >= -1e-9, 1)
+    G = G[inside]
+    return np.round(c + G[:, :1] * t1 + G[:, 1:] * t2, 5)
 
 
 # ----------------------------------------------------------------------------------------

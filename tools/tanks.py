@@ -1,6 +1,10 @@
 """WW2 tank models. Each build_* function returns a bbgen.Model. 16 units = 1 m, front = -Z."""
+import math
+
+import numpy as np
+
 import animations
-from bbgen import Model
+from bbgen import Model, rx
 from turrets import turret_sherman, turret_panzer4, turret_tiger, turret_t34_85
 from parts import (SIDES, road_wheel, sprocket, idler, roller, tracks, fill_under_slope, seat, jerrycan, shovel,
                    axe, tow_cable)
@@ -131,8 +135,8 @@ def build_sherman():
             m.box(hull, "applique", (s * W, 21.5, z), (s * (W + 1.1), 28.8, z + 10.0), "paint_lt")
     # tools and cable on the fenders / sides
     shovel(m, hull, (-W - 0.6, 28.0, 4.0), (-W - 0.6, 28.0, 20.0))
-    axe(m, hull, -W - 0.6, 21.8, 6.0, 16.0)
-    tow_cable(m, hull, W + 0.5, 20.3, 8.0, 42.0)
+    axe(m, hull, -W - 0.4, 21.8, 6.0, 16.0)
+    tow_cable(m, hull, W + 0.4, 20.3, 8.0, 42.0)
     m.box(hull, "crowbar", (W + 0.2, 28.4, 4.0), (W + 0.8, 29.0, 22.0), "steel")
     # lifting eyes
     for x, z in ((-W + 1.5, -26.0), (W - 1.5, -26.0), (-W + 1.5, 42.0), (W - 1.5, 42.0)):
@@ -140,6 +144,8 @@ def build_sherman():
     # national insignia (hull sides, engine deck air recognition star)
     for s, face in ((-1, "west"), (1, "east")):
         m.decal(hull, "star_hull", (s * W, 24.8, 31.0), (8.6, 8.6), face, "decal_a")
+    # strip between the two grilles so the deck star lies on a continuous surface
+    m.box(hull, "engine_deck_centre", (-2.5, 30.3, 26.0), (2.5, 30.7, 41.5), "paint_dk")
     m.decal(hull, "star_deck", (0, 30.7, 34.0), (10.0, 10.0), "up", "decal_a")
 
     turret_sherman(m, root)
@@ -232,8 +238,8 @@ def build_panzer4():
         m.slab_yz(hull, "front_fender", (18.0, -40.0), (15.8, -47.0), s * 15.8, s * 23.4, 0.4, "paint")
         m.slab_yz(hull, "rear_fender", (18.0, 41.0), (16.4, 45.0), s * 15.8, s * 23.4, 0.4, "paint")
     # equipment on the fenders
-    m.disc(hull, "headlight", (-17.5, 20.2, -38.0), 2.8, 2.4, "z", "steel", q=4)
-    m.box(hull, "headlight_lens", (-18.4, 19.3, -39.3), (-16.6, 21.1, -39.2), "lamp")
+    m.disc(hull, "headlight", (-17.5, 19.4, -38.0), 2.8, 2.4, "z", "steel", q=4)
+    m.box(hull, "headlight_lens", (-18.4, 18.5, -39.3), (-16.6, 20.3, -39.2), "lamp")
     shovel(m, hull, (21.0, 18.0, -12.0), (21.0, 18.0, 4.0))
     m.box(hull, "jack_block", (-22.6, 18.0, 30.0), (-19.6, 20.0, 36.0), "wood")
     m.disc(hull, "jack", (-21.1, 19.6, 24.0), 2.2, 9.0, "z", "paint_dk", q=2)
@@ -316,13 +322,13 @@ def build_tiger():
         # front mudguards
         m.slab_yz(hull, "front_fender", (19.8, -42.6), (18.0, -52.0), s * 16.6, s * SW_, 0.5, "camo")
         m.box(hull, "fender_strip", (s * SW_ - 0.3, 16.8, -41.0), (s * SW_ + 0.3, 18.6, 47.0), "paint")
-        tow_cable(m, hull, s * (SW_ + 0.5), 21.2, -36.0, 38.0)
+        tow_cable(m, hull, s * (SW_ + 0.4), 21.2, -36.0, 38.0)
         m.box(hull, "lifting_eye", (s * (SW_ - 2.0) - 0.5, 30.6, -40.0), (s * (SW_ - 2.0) + 0.5, 32.0, -38.0), "steel")
         m.decal(hull, "cross_hull", (s * SW_, 25.8, 6.0), (9.0, 9.0), "east" if s > 0 else "west", "decal_a")
     shovel(m, hull, (-SW_ - 0.6, 27.0, -30.0), (-SW_ - 0.6, 27.0, -14.0))
-    axe(m, hull, -SW_ - 0.6, 24.5, 14.0, 24.0)
-    m.box(hull, "track_tool", (SW_ + 0.2, 26.5, -26.0), (SW_ + 0.9, 27.4, 0.0), "steel")
-    m.disc(hull, "jack", (0.0, 25.0, 50.0), 3.0, 10.0, "y", "paint_dk", q=2)
+    axe(m, hull, -SW_ - 0.4, 24.5, 14.0, 24.0)
+    m.box(hull, "track_tool", (SW_, 26.5, -26.0), (SW_ + 0.7, 27.4, 0.0), "steel")
+    m.disc(hull, "jack", (0.0, 25.0, 49.9), 3.0, 10.0, "y", "paint_dk", q=2)
     # engine deck: centre hatch, fan grilles, intake grilles
     m.box(hull, "engine_hatch", (-7.0, 30.6, 22.0), (7.0, 31.2, 38.0), "paint", faces={"up": "hatch"})
     for s in (-1, 1):
@@ -429,13 +435,24 @@ def build_t34_85():
     m.slab_yz(hull, "rear_upper", (25.6, 37.0), (15.4, 45.8), -18.6, 18.6, 1.4, "paint", inside=(20, 36))
     fill_under_slope(m, hull, "rear_fill", -18.0, 18.0, 15.4, 25.6, lambda y: 37.0 + (25.6 - y) * 8.8 / 10.2 - 1.2, 36.0, steps=6)
     m.slab_yz(hull, "rear_lower", (15.4, 45.8), (7.0, 40.0), -15.4, 15.4, 1.4, "paint", inside=(12, 40))
-    m.disc(hull, "transmission_hatch", (0.0, 21.4, 41.8), 10.0, 1.0, "z", "paint_dk", q=4)
+    # the round transmission hatch (and the star on it) lie flat on the sloped upper rear plate
+    tilt = -math.degrees(math.atan2(8.8, 10.2))
+    Rt = rx(tilt)
+    n = Rt @ np.array([0.0, 0.0, 1.0])
+    surf = np.array([0.0, 21.4, 37.0 + (25.6 - 21.4) * 8.8 / 10.2])
+    # an octagon from overlapping rectangles whose corners lie on its slanted edges, all tilted
+    # the same way only, so the lightweight model needs no extra display for it
+    r = 5.0
+    for a in (r, 0.854 * r, r / math.sqrt(2)):
+        b = r * math.sqrt(2) - a
+        for size in [(2 * a, 2 * b)] + ([(2 * b, 2 * a)] if abs(a - b) > 1e-6 else []):
+            m.obox(hull, "transmission_hatch", tuple(surf + 0.5 * n), size + (1.0,), Rt, "paint_dk")
     for s in (-1, 1):
         m.disc(hull, "exhaust", (s * 9.5, 17.2, 46.6), 2.8, 3.4, "z", "rust", q=4)
         m.box(hull, "exhaust_armour", (s * 9.5 - 2.4, 19.0, 45.0), (s * 9.5 + 2.4, 19.6, 48.0), "paint")
         m.disc(hull, "smoke_drum", (s * 8.0, 11.0, 47.2), 5.0, 8.0, "x", "paint_dk", q=4)
         m.box(hull, "spare_link", (s * 20.0 - 4.0, 16.4, 41.0), (s * 20.0 + 4.0, 17.4, 44.0), "track")
-    m.decal(hull, "star_rear", (0.0, 21.4, 42.3), (6.0, 6.0), "south", "decal_b")
+    m.decal(hull, "star_rear", tuple(surf + 1.0 * n), (6.0, 6.0), "south", "decal_b", rot=(tilt, 0, 0))
     shovel(m, hull, (-21.5, 17.2, -4.0 - 26.0), (-21.5, 17.2, -12.0))
 
     turret_t34_85(m, root)

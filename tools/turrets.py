@@ -103,13 +103,15 @@ def turret_sherman(m, root):
     # fixed rotor shield in the turret front
     m.box(tur, "rotor_shield", (-9.2, 31.6, zf - 1.8), (9.2, 40.6, zf + 0.6), "paint")
     m.box(tur, "cheek_applique", (10.4, 31.4, zf + 1.0), (14.2, 38.6, zf + 9.0), "paint_lt")
-    m.box(tur, "pistol_port", (-14.2, 35.0, tz + 3.4), (-13.6, 37.4, tz + 5.8), "paint", faces={"west": "hatch"})
-    for x, z in ((-11.4, tz - 1.0), (11.4, tz - 1.0), (0.0, zr - 0.4)):
+    m.box(tur, "pistol_port", (-13.8, 35.0, tz + 3.4), (-13.2, 37.4, tz + 5.8), "paint", faces={"west": "hatch"})
+    for x, z in ((-11.4, tz - 1.0), (11.4, tz - 1.0)):
         m.box(tur, "lifting_ring", (x - 0.6, R - 1.2, z - 0.6), (x + 0.6, R + 1.2, z + 0.6), "steel")
+    # rear lifting ring on the top of the turret bustle
+    m.box(tur, "lifting_ring", (-0.6, 38.6, zr - 2.2), (0.6, 41.0, zr - 1.0), "steel")
     periscope(m, tur, -6.5, R + 0.4, tz - 5.0)
     periscope(m, tur, 3.2, R + 0.4, tz - 6.0)
     m.box(tur, "ventilator", (-0.8, R + 0.4, tz + 8.4), (1.8, R + 1.6, tz + 11.0), "paint_dk")
-    m.box(tur, "aerial_base", (-2.0, 39.0, zr - 0.2), (0.0, R, zr + 1.4), "steel")
+    m.box(tur, "aerial_base", (-2.0, 39.0, zr - 0.8), (0.0, R, zr + 0.8), "steel")
     m.box(tur, "aerial", (-1.2, R, zr + 0.4), (-0.8, 64.0, zr + 0.8), "steel")
     # commander's cupola (right rear) and loader's hatch (left)
     cx, cz = 6.2, tz + 8.0
@@ -117,7 +119,8 @@ def turret_sherman(m, root):
     lh = m.group("hatch_loader", (-6.0, R + 0.4, tz + 10.5), tur)
     m.box(lh, "hatch", (-9.4, R + 0.4, tz + 2.6), (-2.6, R + 1.0, tz + 10.5), "paint", faces={"up": "hatch"})
     for s, face in ((-1, "west"), (1, "east")):
-        m.decal(tur, "star_turret", (s * 13.22, 36.9, tz + 4.5), (6.4, 6.4), face, "decal_b")
+        # on the flat side of the upper turret band, ahead of the pistol port
+        m.decal(tur, "star_turret", (s * 13.2, 37.0, tz - 3.0), (4.2, 4.2), face, "decal_b")
     # .50 cal on the cupola
     ay = top - 0.8
     aa = m.group("mg_aa", (cx, ay, cz), tur)
@@ -218,8 +221,9 @@ def turret_tiger(m, root):
             m.box(tur, "spare_link", (s * 17.0 - 0.45, 33.0 + k * 2.6, tz - 12.5), (s * 17.0 + 0.45, 35.4 + k * 2.6, tz - 1.0),
                   "track")
         m.box(tur, "pistol_port", (s * 17.0 - 0.3, 34.0, tz + 12.0), (s * 17.0 + 0.3, 36.4, tz + 14.4), "steel")
-    rbox(m, tur, "stowage_bin", 0, zr + 0.4, zr + 7.4, 28.0, 33.6, 41.4, 0.0, 2.6, "camo")
-    m.box(tur, "stowage_bin_lid", (-12.8, 41.4, zr + 0.2), (12.8, 42.0, zr + 7.6), "paint")
+    # the bin's flat front sits against the middle of the rounded turret rear
+    rbox(m, tur, "stowage_bin", 0, zr - 0.2, zr + 7.4, 28.0, 33.6, 41.4, 0.0, 2.6, "camo")
+    m.box(tur, "stowage_bin_lid", (-12.8, 41.4, zr - 0.4), (12.8, 42.0, zr + 7.6), "paint")
     # gun: 8.8 cm KwK 36 L/56 in the Walzenblende mantlet
     gy = 37.4
     gun = m.group("gun", (0, gy, zf + 1.0), tur)
