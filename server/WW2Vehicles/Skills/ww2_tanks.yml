@@ -1,0 +1,234 @@
+# WW2 vehicles - tanks: skills
+# Written by tools/export_configs.py. Safe to edit here; see server/README.md.
+
+# ---- M4A3 Sherman --------------------------------------------------------------------
+
+ww2_m4a3_sherman_click:
+  Conditions:
+  - modelhasdriver false
+  TriggerConditions:
+  - drivingmodel false
+  - ridingmodel false
+  FailedConditionsSkill: ww2_m4a3_sherman_occupied
+  Skills:
+  - aura{auraName=ww2_boarding;d=20} @self
+  - mountmodel{mid=ww2_m4a3_sherman;m=walking;int=true} @trigger
+  - actionmessage{m="&fM4A3 Sherman&7 - right-click to fire, sneak to get out"} @trigger
+
+# the driver's seat is taken: use a free crew seat. Somebody already driving: fire
+ww2_m4a3_sherman_occupied:
+  TriggerConditions:
+  - drivingmodel false
+  - ridingmodel false
+  FailedConditionsSkill: ww2_trigger_pulled
+  Skills:
+  - mountmodel{mid=ww2_m4a3_sherman;d=false;p=seat_commander,seat_gunner,seat_loader,seat_codriver} @trigger
+
+ww2_m4a3_sherman_engine:
+  Conditions:
+  - modelhasdriver true
+  Skills:
+  - aura{auraName=ww2_crewed;d=10;onStart=ww2_m4a3_sherman_engine_on;onEnd=ww2_m4a3_sherman_engine_off} @self
+ww2_m4a3_sherman_engine_on:
+  Skills:
+  - sound{s=block.iron_trapdoor.close;v=1;p=0.6} @self
+
+ww2_m4a3_sherman_engine_off:
+  Skills:
+  - sound{s=block.iron_trapdoor.open;v=1;p=0.6} @self
+
+ww2_m4a3_sherman_fire:
+  Conditions:
+  - modelhasdriver true
+  - hasaura{aura=ww2_boarding} false
+  Cooldown: 5
+  OnCooldownSkill: ww2_reloading
+  Skills:
+  - state{mid=ww2_m4a3_sherman;s=fire;l=ONCE;pr=10} @self
+  - sudoskill{s=ww2_m4a3_sherman_shoot} @modeldriver
+  - sound{s=entity.generic.explode;v=5;p=0.7} @self
+  - sound{s=entity.firework_rocket.large_blast;v=5;p=0.5} @self
+  - particles{p=flame;a=20;hs=0.2;vs=0.2;s=0.08} @modelpart{mid=ww2_m4a3_sherman;pid=muzzle}
+  - particles{p=large_smoke;a=25;hs=0.4;vs=0.4;s=0.04} @modelpart{mid=ww2_m4a3_sherman;pid=muzzle}
+  - recoil{r=1;pitch=-2to-1} @modeldriver
+ww2_m4a3_sherman_shoot:
+  Skills:
+  - projectile{onTick=ww2_shell_trail;onEnd=ww2_m4a3_sherman_impact;v=90;i=1;mr=110;hR=0.6;vR=0.6;hp=true;hnp=true;ham=true;ti=4;syo=0.89;sfo=3.99} @Forward{f=80;uel=true}
+ww2_m4a3_sherman_impact:
+  Skills:
+  - skill{s=ww2_explosion} @origin
+  - damage{a=110} @EntitiesNearOrigin{r=3;targetself=false;targetplayers=true;targetanimals=true;targetcreatures=true;targetvillagers=true}
+
+# ---- Panzer IV Ausf. H ---------------------------------------------------------------
+
+ww2_panzer_iv_h_click:
+  Conditions:
+  - modelhasdriver false
+  TriggerConditions:
+  - drivingmodel false
+  - ridingmodel false
+  FailedConditionsSkill: ww2_panzer_iv_h_occupied
+  Skills:
+  - aura{auraName=ww2_boarding;d=20} @self
+  - mountmodel{mid=ww2_panzer_iv_h;m=walking;int=true} @trigger
+  - actionmessage{m="&fPanzer IV Ausf. H&7 - right-click to fire, sneak to get out"} @trigger
+
+# the driver's seat is taken: use a free crew seat. Somebody already driving: fire
+ww2_panzer_iv_h_occupied:
+  TriggerConditions:
+  - drivingmodel false
+  - ridingmodel false
+  FailedConditionsSkill: ww2_trigger_pulled
+  Skills:
+  - mountmodel{mid=ww2_panzer_iv_h;d=false;p=seat_commander,seat_gunner,seat_loader,seat_radio_operator} @trigger
+
+ww2_panzer_iv_h_engine:
+  Conditions:
+  - modelhasdriver true
+  Skills:
+  - aura{auraName=ww2_crewed;d=10;onStart=ww2_panzer_iv_h_engine_on;onEnd=ww2_panzer_iv_h_engine_off} @self
+ww2_panzer_iv_h_engine_on:
+  Skills:
+  - sound{s=block.iron_trapdoor.close;v=1;p=0.6} @self
+
+ww2_panzer_iv_h_engine_off:
+  Skills:
+  - sound{s=block.iron_trapdoor.open;v=1;p=0.6} @self
+
+ww2_panzer_iv_h_fire:
+  Conditions:
+  - modelhasdriver true
+  - hasaura{aura=ww2_boarding} false
+  Cooldown: 5
+  OnCooldownSkill: ww2_reloading
+  Skills:
+  - state{mid=ww2_panzer_iv_h;s=fire;l=ONCE;pr=10} @self
+  - sudoskill{s=ww2_panzer_iv_h_shoot} @modeldriver
+  - sound{s=entity.generic.explode;v=5;p=0.7} @self
+  - sound{s=entity.firework_rocket.large_blast;v=5;p=0.5} @self
+  - particles{p=flame;a=20;hs=0.2;vs=0.2;s=0.08} @modelpart{mid=ww2_panzer_iv_h;pid=muzzle}
+  - particles{p=large_smoke;a=25;hs=0.4;vs=0.4;s=0.04} @modelpart{mid=ww2_panzer_iv_h;pid=muzzle}
+  - recoil{r=1;pitch=-2to-1} @modeldriver
+ww2_panzer_iv_h_shoot:
+  Skills:
+  - projectile{onTick=ww2_shell_trail;onEnd=ww2_panzer_iv_h_impact;v=90;i=1;mr=110;hR=0.6;vR=0.6;hp=true;hnp=true;ham=true;ti=4;syo=0.84;sfo=4.46} @Forward{f=80;uel=true}
+ww2_panzer_iv_h_impact:
+  Skills:
+  - skill{s=ww2_explosion} @origin
+  - damage{a=120} @EntitiesNearOrigin{r=3;targetself=false;targetplayers=true;targetanimals=true;targetcreatures=true;targetvillagers=true}
+
+# ---- T-34-85 -------------------------------------------------------------------------
+
+ww2_t34_85_click:
+  Conditions:
+  - modelhasdriver false
+  TriggerConditions:
+  - drivingmodel false
+  - ridingmodel false
+  FailedConditionsSkill: ww2_t34_85_occupied
+  Skills:
+  - aura{auraName=ww2_boarding;d=20} @self
+  - mountmodel{mid=ww2_t34_85;m=walking;int=true} @trigger
+  - actionmessage{m="&fT-34-85&7 - right-click to fire, sneak to get out"} @trigger
+
+# the driver's seat is taken: use a free crew seat. Somebody already driving: fire
+ww2_t34_85_occupied:
+  TriggerConditions:
+  - drivingmodel false
+  - ridingmodel false
+  FailedConditionsSkill: ww2_trigger_pulled
+  Skills:
+  - mountmodel{mid=ww2_t34_85;d=false;p=seat_commander,seat_gunner,seat_loader,seat_radio_operator} @trigger
+
+ww2_t34_85_engine:
+  Conditions:
+  - modelhasdriver true
+  Skills:
+  - aura{auraName=ww2_crewed;d=10;onStart=ww2_t34_85_engine_on;onEnd=ww2_t34_85_engine_off} @self
+ww2_t34_85_engine_on:
+  Skills:
+  - sound{s=block.iron_trapdoor.close;v=1;p=0.6} @self
+
+ww2_t34_85_engine_off:
+  Skills:
+  - sound{s=block.iron_trapdoor.open;v=1;p=0.6} @self
+
+ww2_t34_85_fire:
+  Conditions:
+  - modelhasdriver true
+  - hasaura{aura=ww2_boarding} false
+  Cooldown: 6
+  OnCooldownSkill: ww2_reloading
+  Skills:
+  - state{mid=ww2_t34_85;s=fire;l=ONCE;pr=10} @self
+  - sudoskill{s=ww2_t34_85_shoot} @modeldriver
+  - sound{s=entity.generic.explode;v=5;p=0.7} @self
+  - sound{s=entity.firework_rocket.large_blast;v=5;p=0.5} @self
+  - particles{p=flame;a=20;hs=0.2;vs=0.2;s=0.08} @modelpart{mid=ww2_t34_85;pid=muzzle}
+  - particles{p=large_smoke;a=25;hs=0.4;vs=0.4;s=0.04} @modelpart{mid=ww2_t34_85;pid=muzzle}
+  - recoil{r=1;pitch=-2to-1} @modeldriver
+ww2_t34_85_shoot:
+  Skills:
+  - projectile{onTick=ww2_shell_trail;onEnd=ww2_t34_85_impact;v=90;i=1;mr=110;hR=0.6;vR=0.6;hp=true;hnp=true;ham=true;ti=4;syo=0.81;sfo=4.49} @Forward{f=80;uel=true}
+ww2_t34_85_impact:
+  Skills:
+  - skill{s=ww2_explosion} @origin
+  - damage{a=135} @EntitiesNearOrigin{r=3.5;targetself=false;targetplayers=true;targetanimals=true;targetcreatures=true;targetvillagers=true}
+
+# ---- Tiger I -------------------------------------------------------------------------
+
+ww2_tiger_i_click:
+  Conditions:
+  - modelhasdriver false
+  TriggerConditions:
+  - drivingmodel false
+  - ridingmodel false
+  FailedConditionsSkill: ww2_tiger_i_occupied
+  Skills:
+  - aura{auraName=ww2_boarding;d=20} @self
+  - mountmodel{mid=ww2_tiger_i;m=walking;int=true} @trigger
+  - actionmessage{m="&fTiger I&7 - right-click to fire, sneak to get out"} @trigger
+
+# the driver's seat is taken: use a free crew seat. Somebody already driving: fire
+ww2_tiger_i_occupied:
+  TriggerConditions:
+  - drivingmodel false
+  - ridingmodel false
+  FailedConditionsSkill: ww2_trigger_pulled
+  Skills:
+  - mountmodel{mid=ww2_tiger_i;d=false;p=seat_commander,seat_gunner,seat_loader,seat_radio_operator} @trigger
+
+ww2_tiger_i_engine:
+  Conditions:
+  - modelhasdriver true
+  Skills:
+  - aura{auraName=ww2_crewed;d=10;onStart=ww2_tiger_i_engine_on;onEnd=ww2_tiger_i_engine_off} @self
+ww2_tiger_i_engine_on:
+  Skills:
+  - sound{s=block.iron_trapdoor.close;v=1;p=0.6} @self
+
+ww2_tiger_i_engine_off:
+  Skills:
+  - sound{s=block.iron_trapdoor.open;v=1;p=0.6} @self
+
+ww2_tiger_i_fire:
+  Conditions:
+  - modelhasdriver true
+  - hasaura{aura=ww2_boarding} false
+  Cooldown: 7
+  OnCooldownSkill: ww2_reloading
+  Skills:
+  - state{mid=ww2_tiger_i;s=fire;l=ONCE;pr=10} @self
+  - sudoskill{s=ww2_tiger_i_shoot} @modeldriver
+  - sound{s=entity.generic.explode;v=5;p=0.7} @self
+  - sound{s=entity.firework_rocket.large_blast;v=5;p=0.5} @self
+  - particles{p=flame;a=20;hs=0.2;vs=0.2;s=0.08} @modelpart{mid=ww2_tiger_i;pid=muzzle}
+  - particles{p=large_smoke;a=25;hs=0.4;vs=0.4;s=0.04} @modelpart{mid=ww2_tiger_i;pid=muzzle}
+  - recoil{r=1;pitch=-2to-1} @modeldriver
+ww2_tiger_i_shoot:
+  Skills:
+  - projectile{onTick=ww2_shell_trail;onEnd=ww2_tiger_i_impact;v=90;i=1;mr=110;hR=0.6;vR=0.6;hp=true;hnp=true;ham=true;ti=4;syo=0.96;sfo=5.09} @Forward{f=80;uel=true}
+ww2_tiger_i_impact:
+  Skills:
+  - skill{s=ww2_explosion} @origin
+  - damage{a=170} @EntitiesNearOrigin{r=3.5;targetself=false;targetplayers=true;targetanimals=true;targetcreatures=true;targetvillagers=true}

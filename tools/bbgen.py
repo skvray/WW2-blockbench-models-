@@ -634,13 +634,15 @@ class Model:
                 return moved
         raise RuntimeError(f"{self.ident}: coplanar faces still overlap after 40 passes")
 
-    def resolve_coplanar(self, hidden, step=NUDGE, gap=0.9 * NUDGE, min_area=1e-3):
+    def resolve_coplanar(self, hidden, step=NUDGE, gap=0.9 * NUDGE, min_area=1e-3, reach=0.2):
         """Stop z-fighting. Where visible faces of different cubes face the same way, overlap and
         lie less than `gap` units apart, the renderer cannot reliably tell which is in front, so
-        the overlap flickers between the two textures (markings included). The largest face of each overlapping set
-        stays put and the others are moved out (their cube grows), each at least `step` units in
-        front of the faces it overlaps. Undersides lying on the ground are never seen and are left
-        alone, and no face is pushed below the ground. Returns the number of faces moved."""
+        the overlap flickers between the two textures (markings included). The largest face of each
+        overlapping set stays put and the others are moved out (their cube grows), each at least
+        `step` units in front of the faces it overlaps, and markings in front of every surface
+        within `reach`. Undersides count too: they show on hills, on slabs and in flight, and may
+        end up a few hundredths of a unit below the ground.
+        Returns the number of faces moved."""
         M = self.cube_matrices()
         transparent = set(DECAL_KEYS) | {CLEAR}
         recs = []                       # (cube, face, axis, sign)
@@ -670,8 +672,6 @@ class Model:
                 if hi[u] - lo[u] < 1e-6 or hi[v] - lo[v] < 1e-6:
                     continue
                 qw, nw = np.round(q @ A.T + t, 5), A[:, ax] * sgn
-                if nw[1] < -0.5 and qw[:, 1].max() < 0.05:
-                    continue                            # underside lying on the ground: never seen
                 recs.append((c, f, ax, sgn))
                 quads.append(qw)
                 normals.append(nw)
@@ -682,10 +682,17 @@ class Model:
         off = np.round(np.einsum("ij,ij->i", N, Q[:, 0]), 5)
         LO, HI = Q.min(1), Q.max(1)
         area = np.round([math.sqrt(_dot(x, x)) for x in (np.cross(q[1] - q[0], q[3] - q[0]) for q in Q)], 4)
+        # decal plates (every other face clear): lettering, insignia, the black muzzle bores
+        marking = np.array([CLEAR in c.faces.values() or c.faces[f] in transparent for c, f, _, _ in recs])
         nbr = [[] for _ in recs]
         for i in range(len(recs)):
-            j = np.flatnonzero((np.einsum("ij,j->i", N[i + 1:], N[i]) > 0.9999) & (np.abs(off[i + 1:] - off[i]) < gap)
-                               & np.all(LO[i + 1:] < HI[i] + gap, 1) & np.all(HI[i + 1:] > LO[i] - gap, 1)) + i + 1
+            # how far each later face lies in front of face i; a surface that was moved past a
+            # marking (up to `reach`) still counts as its neighbour, so the marking goes back on top
+            ahead = off[i + 1:] - off[i]
+            fore = np.where(marking[i] & ~marking[i + 1:], reach, gap)
+            back = np.where(~marking[i] & marking[i + 1:], reach, gap)
+            j = np.flatnonzero((np.einsum("ij,j->i", N[i + 1:], N[i]) > 0.9999) & (ahead < fore) & (ahead > -back)
+                               & np.all(LO[i + 1:] < HI[i] + reach, 1) & np.all(HI[i + 1:] > LO[i] - reach, 1)) + i + 1
             for k in j:
                 if recs[k][0] is recs[i][0]:
                     continue
@@ -709,8 +716,7 @@ class Model:
         # largest faces first (markings after every surface, so they always end up in front);
         # each face takes the lowest layer none of its overlaps already has
         layer = {}
-        marking = [recs[i][0].faces[recs[i][1]] in transparent for i in range(len(recs))]
-        for i in sorted(range(len(recs)), key=lambda i: (marking[i], -float(area[i]), i)):
+        for i in sorted(range(len(recs)), key=lambda i: (bool(marking[i]), -float(area[i]), i)):
             if not nbr[i]:
                 continue
             used = {layer[k] for k in nbr[i] if k in layer}
@@ -726,9 +732,6 @@ class Model:
                 continue
             below = [off[k] + shift[k] for k in nbr[i] if layer[k] < r]
             d = max(0.0, max(below) + step - off[i])
-            low = Q[i][:, 1].min()
-            if N[i][1] < -1e-6 and low + d * N[i][1] < 0 <= low + 1e-6:
-                d = 0.0                                 # never push the model into the ground
             shift[i] = d
         moved = 0
         for i, d in sorted(shift.items()):
@@ -1155,8 +1158,14 @@ def _poly_samples(poly, n, step=0.25, inset=0.03):
     t2 = np.cross(n, t1)
     P2 = np.round([(_dot(p - c, t1), _dot(p - c, t2)) for p in poly], 6)
     lo, hi = P2.min(0), P2.max(0)
-    us = np.arange(lo[0] + inset, hi[0] - inset + 1e-9, step) if hi[0] - lo[0] > 2 * inset else np.array([0.0])
-    vs = np.arange(lo[1] + inset, hi[1] - inset + 1e-9, step) if hi[1] - lo[1] > 2 * inset else np.array([0.0])
+
+    def grid(a, b):
+        """a..b inset at both ends (the far end always included: a thin strip there may show)."""
+        if b - a <= 2 * inset:
+            return [(a + b) / 2]
+        g = np.arange(a + inset, b - inset, step).tolist()
+        return g + [b - inset]
+    us, vs = grid(lo[0], hi[0]), grid(lo[1], hi[1])
     G = np.array([(u, v) for u in us for v in vs] + [(0.0, 0.0)])
     E = np.roll(P2, -1, 0) - P2
     orient = 1.0 if float(np.sum(P2[:, 0] * np.roll(P2[:, 1], -1) - np.roll(P2[:, 0], -1) * P2[:, 1])) >= 0 else -1.0

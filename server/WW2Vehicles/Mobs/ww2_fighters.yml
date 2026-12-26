@@ -1,0 +1,218 @@
+# WW2 vehicles - fighters
+# Written by tools/export_configs.py. Safe to edit here; see server/README.md.
+
+ww2_a6m5_zero:
+  Type: PIG
+  Display: '&fA6M5 Zero'
+  Health: 160
+  Options:
+    MovementSpeed: 0.6
+    KnockbackResistance: 1
+    Despawn: PERSISTENT
+    Adult: true
+    Interactable: true
+    Silent: true
+    PreventOtherDrops: true
+    PreventLeashing: true
+  AIGoalSelectors:
+  - clear
+  AITargetSelectors:
+  - clear
+  DamageModifiers:
+  - ENTITY_ATTACK 0.1
+  - ENTITY_SWEEP_ATTACK 0
+  - PROJECTILE 0.5
+  - FALL 0
+  - FIRE_TICK 0.2
+  - DROWNING 0
+  - SUFFOCATION 0
+  - CRAMMING 0
+  Skills:
+  - model{mid=ww2_a6m5_zero;usm=true;drive=true;ride=true;save=true;step=1} @self ~onSpawn
+  - skill{s=ww2_a6m5_zero_click} @trigger ~onInteract
+  - skill{s=ww2_a6m5_zero_fire} @self ~onSignal:WW2_FIRE
+  - skill{s=ww2_a6m5_zero_engine} @self ~onTimer:5
+  - skill{s=ww2_fighters_noise} @self ~onTimer:40
+  - skill{s=ww2_a6m5_zero_airborne} @self ~onTimer:5
+  - dismountallmodel{mid=ww2_a6m5_zero} @self ~onDeath
+  - skill{s=ww2_wreck} @self ~onDeath
+
+ww2_bf109_g6:
+  Type: PIG
+  Display: '&fBf 109 G-6'
+  Health: 200
+  Options:
+    MovementSpeed: 0.65
+    KnockbackResistance: 1
+    Despawn: PERSISTENT
+    Adult: true
+    Interactable: true
+    Silent: true
+    PreventOtherDrops: true
+    PreventLeashing: true
+  AIGoalSelectors:
+  - clear
+  AITargetSelectors:
+  - clear
+  DamageModifiers:
+  - ENTITY_ATTACK 0.1
+  - ENTITY_SWEEP_ATTACK 0
+  - PROJECTILE 0.5
+  - FALL 0
+  - FIRE_TICK 0.2
+  - DROWNING 0
+  - SUFFOCATION 0
+  - CRAMMING 0
+  Skills:
+  - model{mid=ww2_bf109_g6;usm=true;drive=true;ride=true;save=true;step=1} @self ~onSpawn
+  - skill{s=ww2_bf109_g6_click} @trigger ~onInteract
+  - skill{s=ww2_bf109_g6_fire} @self ~onSignal:WW2_FIRE
+  - skill{s=ww2_bf109_g6_engine} @self ~onTimer:5
+  - skill{s=ww2_fighters_noise} @self ~onTimer:40
+  - skill{s=ww2_bf109_g6_airborne} @self ~onTimer:5
+  - dismountallmodel{mid=ww2_bf109_g6} @self ~onDeath
+  - skill{s=ww2_wreck} @self ~onDeath
+
+ww2_fw190_a8:
+  Type: PIG
+  Display: '&fFw 190 A-8'
+  Health: 240
+  Options:
+    MovementSpeed: 0.65
+    KnockbackResistance: 1
+    Despawn: PERSISTENT
+    Adult: true
+    Interactable: true
+    Silent: true
+    PreventOtherDrops: true
+    PreventLeashing: true
+  AIGoalSelectors:
+  - clear
+  AITargetSelectors:
+  - clear
+  DamageModifiers:
+  - ENTITY_ATTACK 0.1
+  - ENTITY_SWEEP_ATTACK 0
+  - PROJECTILE 0.5
+  - FALL 0
+  - FIRE_TICK 0.2
+  - DROWNING 0
+  - SUFFOCATION 0
+  - CRAMMING 0
+  Skills:
+  - model{mid=ww2_fw190_a8;usm=true;drive=true;ride=true;save=true;step=1} @self ~onSpawn
+  - skill{s=ww2_fw190_a8_click} @trigger ~onInteract
+  - skill{s=ww2_fw190_a8_fire} @self ~onSignal:WW2_FIRE
+  - skill{s=ww2_fw190_a8_engine} @self ~onTimer:5
+  - skill{s=ww2_fighters_noise} @self ~onTimer:40
+  - skill{s=ww2_fw190_a8_airborne} @self ~onTimer:5
+  - dismountallmodel{mid=ww2_fw190_a8} @self ~onDeath
+  - skill{s=ww2_wreck} @self ~onDeath
+
+ww2_p51d_mustang:
+  Type: PIG
+  Display: '&fP-51D Mustang'
+  Health: 220
+  Options:
+    MovementSpeed: 0.7
+    KnockbackResistance: 1
+    Despawn: PERSISTENT
+    Adult: true
+    Interactable: true
+    Silent: true
+    PreventOtherDrops: true
+    PreventLeashing: true
+  AIGoalSelectors:
+  - clear
+  AITargetSelectors:
+  - clear
+  DamageModifiers:
+  - ENTITY_ATTACK 0.1
+  - ENTITY_SWEEP_ATTACK 0
+  - PROJECTILE 0.5
+  - FALL 0
+  - FIRE_TICK 0.2
+  - DROWNING 0
+  - SUFFOCATION 0
+  - CRAMMING 0
+  Skills:
+  - model{mid=ww2_p51d_mustang;usm=true;drive=true;ride=true;save=true;step=1} @self ~onSpawn
+  - skill{s=ww2_p51d_mustang_click} @trigger ~onInteract
+  - skill{s=ww2_p51d_mustang_fire} @self ~onSignal:WW2_FIRE
+  - skill{s=ww2_p51d_mustang_engine} @self ~onTimer:5
+  - skill{s=ww2_fighters_noise} @self ~onTimer:40
+  - skill{s=ww2_p51d_mustang_airborne} @self ~onTimer:5
+  - dismountallmodel{mid=ww2_p51d_mustang} @self ~onDeath
+  - skill{s=ww2_wreck} @self ~onDeath
+
+ww2_spitfire_mk9:
+  Type: PIG
+  Display: '&fSpitfire Mk IX'
+  Health: 200
+  Options:
+    MovementSpeed: 0.65
+    KnockbackResistance: 1
+    Despawn: PERSISTENT
+    Adult: true
+    Interactable: true
+    Silent: true
+    PreventOtherDrops: true
+    PreventLeashing: true
+  AIGoalSelectors:
+  - clear
+  AITargetSelectors:
+  - clear
+  DamageModifiers:
+  - ENTITY_ATTACK 0.1
+  - ENTITY_SWEEP_ATTACK 0
+  - PROJECTILE 0.5
+  - FALL 0
+  - FIRE_TICK 0.2
+  - DROWNING 0
+  - SUFFOCATION 0
+  - CRAMMING 0
+  Skills:
+  - model{mid=ww2_spitfire_mk9;usm=true;drive=true;ride=true;save=true;step=1} @self ~onSpawn
+  - skill{s=ww2_spitfire_mk9_click} @trigger ~onInteract
+  - skill{s=ww2_spitfire_mk9_fire} @self ~onSignal:WW2_FIRE
+  - skill{s=ww2_spitfire_mk9_engine} @self ~onTimer:5
+  - skill{s=ww2_fighters_noise} @self ~onTimer:40
+  - skill{s=ww2_spitfire_mk9_airborne} @self ~onTimer:5
+  - dismountallmodel{mid=ww2_spitfire_mk9} @self ~onDeath
+  - skill{s=ww2_wreck} @self ~onDeath
+
+ww2_yak3:
+  Type: PIG
+  Display: '&fYak-3'
+  Health: 190
+  Options:
+    MovementSpeed: 0.65
+    KnockbackResistance: 1
+    Despawn: PERSISTENT
+    Adult: true
+    Interactable: true
+    Silent: true
+    PreventOtherDrops: true
+    PreventLeashing: true
+  AIGoalSelectors:
+  - clear
+  AITargetSelectors:
+  - clear
+  DamageModifiers:
+  - ENTITY_ATTACK 0.1
+  - ENTITY_SWEEP_ATTACK 0
+  - PROJECTILE 0.5
+  - FALL 0
+  - FIRE_TICK 0.2
+  - DROWNING 0
+  - SUFFOCATION 0
+  - CRAMMING 0
+  Skills:
+  - model{mid=ww2_yak3;usm=true;drive=true;ride=true;save=true;step=1} @self ~onSpawn
+  - skill{s=ww2_yak3_click} @trigger ~onInteract
+  - skill{s=ww2_yak3_fire} @self ~onSignal:WW2_FIRE
+  - skill{s=ww2_yak3_engine} @self ~onTimer:5
+  - skill{s=ww2_fighters_noise} @self ~onTimer:40
+  - skill{s=ww2_yak3_airborne} @self ~onTimer:5
+  - dismountallmodel{mid=ww2_yak3} @self ~onDeath
+  - skill{s=ww2_wreck} @self ~onDeath

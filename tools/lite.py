@@ -9,7 +9,7 @@ make_lite() rebuilds a full Model so that:
     rotations are snapped to the nearest angle Minecraft can show. A part whose cubes all share
     one rotation (a sloped plate with the bolts and markings on it) is snapped as a whole about
     its own centre, so it stays in one piece. No corner of any cube moves more than DELTA units
-    (pixels). Where snapping would move a part further than that, the part goes into a static
+    (pixels; MARK_DELTA for the marking plates, which are lifted clear of stepped surfaces). Where snapping would move a part further than that, the part goes into a static
     sub-bone (`<bone>_part<n>`) that carries its exact angle.
   * bones that never move are merged into the nearest animated bone above them, or into the
     model's body (hull / fuselage / gun root). Each remaining bone with cubes is one display.
@@ -29,6 +29,7 @@ import numpy as np
 from bbgen import CLEAR, DECAL_KEYS, MAT_MODE, Cube, Group, euler_to_mat, mat_to_euler
 
 DELTA = 0.75     # largest corner movement allowed when snapping a part, in units (1/16 block)
+MARK_DELTA = 1.0  # the same for marking plates, which may also be lifted clear (raise_markings)
 BODY = {"tanks": "hull", "fighters": "fuselage"}   # artillery: the root bone
 DROP_ANIMATED = {"tanks": ("wheel_", "roller_")}    # bones whose animation the lite model drops
 FACES = ("north", "east", "south", "west", "up", "down")
@@ -325,6 +326,49 @@ def lite_buried_faces(m, rigid, step=0.25, inset=0.05, lift=0.02):
     return hidden
 
 
+def raise_markings(m, rigid, step=0.02, limit=0.75):
+    """Squaring off a tapered surface leaves steps, and a marking plate lying across one can sink
+    into the higher side. Move each such plate straight out, just as far as uncovers it (a fitting
+    that stands on a marking keeps covering it). Returns the number of plates moved."""
+    mats = m.cube_matrices()
+    parents = _parents(m)
+    sets = {}
+    for c in m.elements:
+        if CLEAR not in c.faces.values():
+            sets.setdefault(rigid[parents[c]], []).append(c)
+    moved = 0
+    for c in m.elements:
+        faces = [f for f, mat in c.faces.items() if mat != CLEAR]
+        if len(faces) != 1 or CLEAR not in c.faces.values():
+            continue
+        ax, sgn = NORMAL[faces[0]]
+        occ = sets.get(rigid[parents[c]], [])
+        W = mats[c.uuid] @ _aff(c.origin, c.rotation)
+        T = [np.linalg.inv(mats[o.uuid] @ _aff(o.origin, o.rotation)) @ W for o in occ]
+        lo, hi = np.array(c.frm, float), np.array(c.to, float)
+        u, v = [a for a in range(3) if a != ax]
+        P = np.ones((21 * 21, 4))
+        P[:, u] = np.repeat(np.linspace(lo[u] + 0.05, hi[u] - 0.05, 21), 21)
+        P[:, v] = np.tile(np.linspace(lo[v] + 0.05, hi[v] - 0.05, 21), 21)
+
+        def covered(d):
+            P[:, ax] = (hi[ax] if sgn > 0 else lo[ax]) + sgn * d
+            hit = np.zeros(len(P), bool)
+            for o, t in zip(occ, T):
+                L = np.round((P @ t.T)[:, :3], 5)
+                hit |= np.all((L > np.array(o.frm) + 1e-4) & (L < np.array(o.to) - 1e-4), 1)
+            return float(hit.mean())
+        cov = [covered(k * step) for k in range(int(limit / step) + 1)]
+        n = next(k for k, a in enumerate(cov) if a <= min(cov) + 0.01)
+        if n:
+            d = round((n + 1) * step, 4) * sgn
+            c.frm[ax] += d
+            c.to[ax] += d
+            c.origin = [o + (d if a == ax and not c.rotation else 0.0) for a, o in enumerate(c.origin)]
+            moved += 1
+    return moved
+
+
 def make_lite(full, kind, drop_hidden_cubes=True):
     """A lite copy of the (unsaved) full model `full`. kind: tanks / artillery / fighters.
     Returns (model, {bone: (displays, largest corner movement)}). drop_hidden_cubes=False keeps
@@ -393,6 +437,7 @@ def make_lite(full, kind, drop_hidden_cubes=True):
     # 5. hidden faces: left out; cubes with nothing left to show: removed
     parents = _parents(m)
     rigid = {g: (parents[g] if g in m._sub_bones else g) for g in m.groups()}
+    raise_markings(m, rigid)
     # snapping can line faces up: stop them flickering. Moved faces can uncover others and
     # removed cubes no longer cover anything, so repeat until hidden faces, removals and the
     # coplanar fixes all settle.

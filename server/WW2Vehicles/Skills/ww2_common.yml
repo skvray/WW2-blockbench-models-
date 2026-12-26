@@ -1,0 +1,55 @@
+# WW2 vehicles - shared skills
+# Written by tools/export_configs.py. Safe to edit here; see server/README.md.
+
+# Right-click while driving. The click may land on any vehicle (your own, or the one you aim
+# at), so it is passed on to the vehicle the player is really driving.
+ww2_trigger_pulled:
+  TriggerConditions:
+  - drivingmodel true
+  Skills:
+  - sudoskill{s=ww2_send_fire} @trigger
+ww2_send_fire:
+  Skills:
+  - signal{s=WW2_FIRE} @mountedmodel
+
+ww2_reloading:
+  Skills:
+  - actionmessage{m="&7Reloading..."} @modeldriver
+
+# engines, only while somebody is at the controls
+ww2_tanks_noise:
+  Conditions:
+  - modelhasdriver true
+  Skills:
+  - sound{s=block.piston.extend;v=0.3;p=0.5} @self
+ww2_fighters_noise:
+  Conditions:
+  - modelhasdriver true
+  Skills:
+  - sound{s=entity.bee.loop_aggressive;v=2;p=0.5} @self
+
+ww2_shell_trail:
+  Skills:
+  - particles{p=smoke;a=2;hs=0.03;vs=0.03;s=0} @origin
+ww2_tracer:
+  Skills:
+  - particles{p=crit;a=1;s=0} @origin
+ww2_bullet_end:
+  Skills:
+  - particles{p=smoke;a=4;hs=0.1;vs=0.1;s=0.02} @origin
+
+# Looks and sounds only: blocks are never damaged. For craters add
+#   - explosion{yield=3;blockdamage=true} @origin
+# but note that MythicMobs says this ignores region protection.
+ww2_explosion:
+  Skills:
+  - particles{p=explosion_emitter;a=1;s=0} @origin
+  - particles{p=large_smoke;a=40;hs=1;vs=0.8;s=0.05} @origin
+  - sound{s=entity.generic.explode;v=5;p=0.9} @origin
+
+ww2_wreck:
+  Skills:
+  - particles{p=explosion_emitter;a=2;hs=1;vs=0.5;s=0;y=1} @self
+  - particles{p=large_smoke;a=80;hs=1.5;vs=1;s=0.05;y=1} @self
+  - particles{p=flame;a=60;hs=1.2;vs=0.8;s=0.05;y=1} @self
+  - sound{s=entity.generic.explode;v=6;p=0.6} @self

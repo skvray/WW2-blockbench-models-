@@ -16,6 +16,9 @@ tags the plugins read, so the copy can go straight into the plugin's model folde
         (the narrower side of the model's footprint), its Y size the model's height (aerials
         left out), and the bone's pivot height is the eye height (the controlling seat + 10 px).
 
+Planes are also moved back so that the model's origin, which is where the entity stands, is
+under the cockpit instead of in front of the propeller.
+
 Bone uuids and animations are unchanged, so the animations play the same in both plugins.
 The controlling seat is the driver in tanks, the pilot in planes and the gun layer in
 artillery. --check rebuilds the copies in memory and exits 1 if plugin/ is out of date.
@@ -45,8 +48,10 @@ from validate import world_points  # noqa: E402
 CONTROL_SEATS = ("seat_driver", "seat_pilot", "seat_gunner_traverse", "seat_gunner")
 # Bone-name prefixes either plugin treats as a tag (the text before the first "_", any case).
 TAG_PREFIXES = {"h", "hi", "b", "ob", "p", "sp", "tag", "mtag", "ptag", "glow", "li", "ri",
-                "pli", "pri", "ih", "ir", "il", "l", "g", "seg", "mount", "hitbox"}
+                "pli", "pri", "ih", "ir", "il", "l", "g", "seg", "segf", "tl", "tlf", "jig", "ik", "limb",
+                "phead", "prarm", "plarm", "pbody", "prleg", "plleg", "shadow", "mount", "hitbox"}
 EYE_ABOVE_SEAT = 10.0
+PILOT_BEHIND_ORIGIN = 8.0
 PLUGINS = ("bettermodel", "modelengine")
 
 
@@ -111,9 +116,25 @@ def add_hitbox(d, ident, control):
     return width, height, eye
 
 
+def center_plane(d, control):
+    """Move a plane so that the model's origin is on the ground just ahead of the pilot. The origin
+    is where the server's entity stands: the hitbox is centred on it and the model turns about
+    it. In models/ it is in front of the propeller."""
+    _, _, mats = world_points(d)
+    seat = next(b for b in bones(d["outliner"]) if b["name"] == control)
+    dz = float(round((mats[control] @ np.array(list(seat["origin"]) + [1.0]))[2] - PILOT_BEHIND_ORIGIN))
+    for e in d["elements"]:
+        for k in ("from", "to", "origin"):
+            e[k][2] = round(e[k][2] - dz, 4)
+    for b in bones(d["outliner"]):
+        b["origin"][2] = round(b["origin"][2] - dz, 4)
+
+
 def export(d, ident, plugin):
     out = copy.deepcopy(d)
     control = control_seat(out)
+    if control == "seat_pilot":
+        center_plane(out, control)
     info = {}
     if plugin == "modelengine":
         info["hitbox"] = add_hitbox(out, ident, control)

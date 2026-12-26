@@ -9,17 +9,20 @@ Generic Model format, but some Minecraft Java exporters only accept those).
 
 World-space checks, done with every bone rotation applied:
   * all the animation bones exist (turret, gun, barrel, wheels...; plane, propeller, canopy, gear...),
-  * the model stands on the ground (y = 0): nothing is below it and it touches it (tanks: tracks,
-    guns: wheels / spades / platform, planes: both main wheels and the tail wheel),
+  * the model stands on the ground (y = 0): it touches it (tanks: tracks, guns: wheels / spades /
+    platform, planes: both main wheels and the tail wheel) and nothing is more than GROUND_TOL
+    below it,
   * every moving part pivots on itself,
-  * (planes) the propeller disc clears the ground at every blade angle.
+  * (planes) the propeller disc clears the ground at every blade angle,
+  * no marking (lettering, insignia, muzzle bore) is sunk into the surface it lies on.
 
 Animation checks: every animator points at an existing bone of the same name, keyframes are
 inside the animation, values are numbers, loop modes and channels are valid, UUIDs are unique.
 
 Lightweight models (lite/models/) are checked the same way where their bones allow, and also:
   * every cube rotation is a Minecraft element rotation (none, or 22.5 / 45 deg about one axis),
-  * every cube is within DELTA (lite.py) of the same cube in the full model, in world space,
+  * every cube is within DELTA (lite.py; MARK_DELTA for marking plates) of the same cube in the
+    full model, in world space, and no marking of the full model is missing,
   * every lite animation is the full model's animation, minus the bones the lite model merged,
   * tank tracks reach the ground, plane wheels and tail wheel touch it.
 
@@ -39,9 +42,12 @@ from PIL import Image
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 
-from lite import DELTA, display_count, legal_rotation  # noqa: E402
+from lite import DELTA, MARK_DELTA, NORMAL, display_count, legal_rotation  # noqa: E402
 
 
+# The flicker fix (bbgen.py) moves touching undersides apart by a few hundredths of a unit, so the
+# lowest one may sit this far below the ground (0.1 units = 6 mm in game).
+GROUND_TOL = 0.1
 TANK_BONES = ["hull", "track_left", "track_right", "suspension_left", "suspension_right", "turret", "gun", "barrel"]
 TANK_MOVING = ["turret", "gun", "barrel", "hatch_", "wheel_", "sprocket_", "idler_", "roller_"]
 GUN_BONES = ["carriage", "gun", "barrel"]
@@ -121,6 +127,58 @@ def element_corners(d):
     return out
 
 
+def marking_face(e):
+    """The visible face of a marking plate (thin cube, every other face on one clear pixel): the
+    lettering, insignia and black muzzle bores. None for any other cube."""
+    uv = {f: tuple(v["uv"]) for f, v in e["faces"].items() if v.get("texture") is not None}
+    vals = list(uv.values())
+    if len(vals) == 6:
+        common = max(set(vals), key=vals.count)
+        face = next((f for f in uv if uv[f] != common), None)
+        if vals.count(common) != 5:
+            return None
+    elif len(vals) == 1:
+        face = next(iter(uv))
+    else:
+        return None
+    ax = NORMAL[face][0]
+    return face if e["to"][ax] - e["from"][ax] <= 0.35 else None
+
+
+def check_markings(d, errors, limit=0.25):
+    """No marking may be sunk into the surface it lies on: at most `limit` of its face covered
+    (a fitting may stand on a marking)."""
+    els = {e["uuid"]: e for e in d["elements"]}
+    cubes = []
+
+    def walk(items, M):
+        for it in items:
+            if isinstance(it, str):
+                cubes.append((els[it], M @ _affine(els[it]["origin"], els[it].get("rotation"))))
+            else:
+                walk(it.get("children", []), M @ _affine(it["origin"], it.get("rotation")))
+    walk(d["outliner"], np.eye(4))
+    inv = np.linalg.inv(np.array([M for _, M in cubes]))
+    lo = np.array([e["from"] for e, _ in cubes], float)[:, None] + 1e-4
+    hi = np.array([e["to"] for e, _ in cubes], float)[:, None] - 1e-4
+    g = np.linspace(0.05, 0.95, 12)
+    for e, M in cubes:
+        face = marking_face(e)
+        if face is None:
+            continue
+        ax, sgn = NORMAL[face]
+        u, v = [a for a in range(3) if a != ax]
+        a, b = np.array(e["from"], float), np.array(e["to"], float)
+        P = np.ones((len(g) ** 2, 4))
+        P[:, ax] = (b[ax] if sgn > 0 else a[ax]) + sgn * 0.003
+        P[:, u] = np.repeat(a[u] + g * (b - a)[u], len(g))
+        P[:, v] = np.tile(a[v] + g * (b - a)[v], len(g))
+        L = np.einsum("nij,pj->npi", inv @ M, P)[:, :, :3]
+        covered = np.all((L > lo) & (L < hi), 2).any(0).mean()
+        if covered > limit:
+            errors.append(f"marking {e['name']} is {covered:.0%} hidden inside other cubes")
+
+
 def check_lite(d, kind, full_path, errors, notes):
     """World-space, fidelity and animation checks of a lightweight model against its full model."""
     names = [b["name"] for b in _bones(d["outliner"])]
@@ -134,7 +192,7 @@ def check_lite(d, kind, full_path, errors, notes):
     allp, pts, mats = world_points(d, skip=("spade",))
     corners = element_corners(d)
     low = allp[:, 1].min()
-    if low < -0.02:
+    if low < -GROUND_TOL:
         errors.append(f"geometry {low:.2f} units below the ground")
     if low > 0.3:
         errors.append(f"model floats {low:.2f} units above the ground")
@@ -157,18 +215,28 @@ def check_lite(d, kind, full_path, errors, notes):
     with open(full_path) as fh:
         full = json.load(fh)
     fc = element_corners(full)
-    worst, missing_el = 0.0, 0
+    worst, worst_mark, missing_el = 0.0, 0.0, 0
+    marks = {e["uuid"] for e in d["elements"] if marking_face(e)}
+    lost = {e["uuid"]: e["name"] for e in full["elements"] if marking_face(e) and e["uuid"] not in marks}
+    if lost:
+        errors.append(f"markings missing: {', '.join(sorted(lost.values()))}")
     for u, (n, P) in corners.items():
         if u not in fc:
             missing_el += 1
             continue
         Q = fc[u][1]
         dist = np.linalg.norm(P[:, None, :] - Q[None, :, :], axis=2)
-        worst = max(worst, dist.min(1).max(), dist.min(0).max())
+        far = max(dist.min(1).max(), dist.min(0).max())
+        if u in marks:
+            worst_mark = max(worst_mark, far)
+        else:
+            worst = max(worst, far)
     if missing_el:
         errors.append(f"{missing_el} cubes are not in the full model")
     if worst > DELTA + 0.01:
         errors.append(f"a cube is {worst:.2f} units away from the full model's (limit {DELTA})")
+    if worst_mark > MARK_DELTA + 0.01:
+        errors.append(f"a marking is {worst_mark:.2f} units away from the full model's (limit {MARK_DELTA})")
     full_anims = {a["name"]: a for a in full.get("animations", [])}
     kept = {b["name"] for b in _bones(d["outliner"])}
     for a in d.get("animations", []):
@@ -202,7 +270,7 @@ def check_aircraft(d, errors, notes):
         return
     allp, pts, mats = world_points(d)
     low = allp[:, 1].min()
-    if low < -0.02:
+    if low < -GROUND_TOL:
         errors.append(f"geometry {low:.2f} units below the ground")
     for w in ("wheel_left", "wheel_right", "wheel_tail"):
         h = pts[w][:, 1].min()
@@ -260,7 +328,7 @@ def check_vehicle(d, kind, errors, notes):
     # trail spades are dug into the ground on purpose
     allp, pts, mats = world_points(d, skip=("spade",))
     low = allp[:, 1].min()
-    if low < -0.02:
+    if low < -GROUND_TOL:
         errors.append(f"geometry {low:.2f} units below the ground")
     if low > 0.3:
         errors.append(f"model floats {low:.2f} units above the ground")
@@ -424,6 +492,8 @@ def check(path):
         else:
             errors.append(f"unknown model folder {kind!r}")
         check_animations(d, errors, notes)
+    if not errors:
+        check_markings(d, errors)
     return errors, notes
 
 

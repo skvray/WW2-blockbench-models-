@@ -23,6 +23,8 @@ jobs:
         run: python tools/validate.py
       - name: Check the plugin copies (full and lightweight) are up to date
         run: python tools/export_plugin.py --check
+      - name: Check the server pack's configs and that it is up to date
+        run: python tools/export_configs.py --check
       - name: Rebuild and compare with the committed models
         run: |
           python tools/build_all.py --no-preview

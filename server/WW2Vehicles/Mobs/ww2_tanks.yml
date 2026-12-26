@@ -1,0 +1,158 @@
+# WW2 vehicles - tanks
+# Written by tools/export_configs.py. Safe to edit here; see server/README.md.
+
+ww2_m4a3_sherman:
+  Type: PIG
+  Display: '&fM4A3 Sherman'
+  Health: 500
+  Options:
+    MovementSpeed: 0.2
+    KnockbackResistance: 1
+    Despawn: PERSISTENT
+    Adult: true
+    Interactable: true
+    Silent: true
+    PreventOtherDrops: true
+    PreventLeashing: true
+  AIGoalSelectors:
+  - clear
+  AITargetSelectors:
+  - clear
+  DamageModifiers:
+  - ENTITY_ATTACK 0.1
+  - ENTITY_SWEEP_ATTACK 0
+  - PROJECTILE 0.1
+  - FALL 0
+  - FIRE_TICK 0.2
+  - DROWNING 0
+  - SUFFOCATION 0
+  - CRAMMING 0
+  Skills:
+  - model{mid=ww2_m4a3_sherman;usm=true;drive=true;ride=true;save=true;step=1} @self ~onSpawn
+  # the turret follows the driver's view sideways only
+  - lockmodelhead{mid=ww2_m4a3_sherman;lockpitch=true;lockyaw=false} @self ~onSpawnOrLoad
+  # tracks and wheels turn while it moves
+  - defaultstate{mid=ww2_m4a3_sherman;type=walk;state=drive;li=4;lo=4} @self ~onSpawnOrLoad
+  - skill{s=ww2_m4a3_sherman_click} @trigger ~onInteract
+  - skill{s=ww2_m4a3_sherman_fire} @self ~onSignal:WW2_FIRE
+  - skill{s=ww2_m4a3_sherman_engine} @self ~onTimer:5
+  - skill{s=ww2_tanks_noise} @self ~onTimer:5
+  - dismountallmodel{mid=ww2_m4a3_sherman} @self ~onDeath
+  - skill{s=ww2_wreck} @self ~onDeath
+
+ww2_panzer_iv_h:
+  Type: PIG
+  Display: '&fPanzer IV Ausf. H'
+  Health: 500
+  Options:
+    MovementSpeed: 0.19
+    KnockbackResistance: 1
+    Despawn: PERSISTENT
+    Adult: true
+    Interactable: true
+    Silent: true
+    PreventOtherDrops: true
+    PreventLeashing: true
+  AIGoalSelectors:
+  - clear
+  AITargetSelectors:
+  - clear
+  DamageModifiers:
+  - ENTITY_ATTACK 0.1
+  - ENTITY_SWEEP_ATTACK 0
+  - PROJECTILE 0.1
+  - FALL 0
+  - FIRE_TICK 0.2
+  - DROWNING 0
+  - SUFFOCATION 0
+  - CRAMMING 0
+  Skills:
+  - model{mid=ww2_panzer_iv_h;usm=true;drive=true;ride=true;save=true;step=1} @self ~onSpawn
+  # the turret follows the driver's view sideways only
+  - lockmodelhead{mid=ww2_panzer_iv_h;lockpitch=true;lockyaw=false} @self ~onSpawnOrLoad
+  # tracks and wheels turn while it moves
+  - defaultstate{mid=ww2_panzer_iv_h;type=walk;state=drive;li=4;lo=4} @self ~onSpawnOrLoad
+  - skill{s=ww2_panzer_iv_h_click} @trigger ~onInteract
+  - skill{s=ww2_panzer_iv_h_fire} @self ~onSignal:WW2_FIRE
+  - skill{s=ww2_panzer_iv_h_engine} @self ~onTimer:5
+  - skill{s=ww2_tanks_noise} @self ~onTimer:5
+  - dismountallmodel{mid=ww2_panzer_iv_h} @self ~onDeath
+  - skill{s=ww2_wreck} @self ~onDeath
+
+ww2_t34_85:
+  Type: PIG
+  Display: '&fT-34-85'
+  Health: 550
+  Options:
+    MovementSpeed: 0.23
+    KnockbackResistance: 1
+    Despawn: PERSISTENT
+    Adult: true
+    Interactable: true
+    Silent: true
+    PreventOtherDrops: true
+    PreventLeashing: true
+  AIGoalSelectors:
+  - clear
+  AITargetSelectors:
+  - clear
+  DamageModifiers:
+  - ENTITY_ATTACK 0.1
+  - ENTITY_SWEEP_ATTACK 0
+  - PROJECTILE 0.1
+  - FALL 0
+  - FIRE_TICK 0.2
+  - DROWNING 0
+  - SUFFOCATION 0
+  - CRAMMING 0
+  Skills:
+  - model{mid=ww2_t34_85;usm=true;drive=true;ride=true;save=true;step=1} @self ~onSpawn
+  # the turret follows the driver's view sideways only
+  - lockmodelhead{mid=ww2_t34_85;lockpitch=true;lockyaw=false} @self ~onSpawnOrLoad
+  # tracks and wheels turn while it moves
+  - defaultstate{mid=ww2_t34_85;type=walk;state=drive;li=4;lo=4} @self ~onSpawnOrLoad
+  - skill{s=ww2_t34_85_click} @trigger ~onInteract
+  - skill{s=ww2_t34_85_fire} @self ~onSignal:WW2_FIRE
+  - skill{s=ww2_t34_85_engine} @self ~onTimer:5
+  - skill{s=ww2_tanks_noise} @self ~onTimer:5
+  - dismountallmodel{mid=ww2_t34_85} @self ~onDeath
+  - skill{s=ww2_wreck} @self ~onDeath
+
+ww2_tiger_i:
+  Type: PIG
+  Display: '&fTiger I'
+  Health: 900
+  Options:
+    MovementSpeed: 0.16
+    KnockbackResistance: 1
+    Despawn: PERSISTENT
+    Adult: true
+    Interactable: true
+    Silent: true
+    PreventOtherDrops: true
+    PreventLeashing: true
+  AIGoalSelectors:
+  - clear
+  AITargetSelectors:
+  - clear
+  DamageModifiers:
+  - ENTITY_ATTACK 0.1
+  - ENTITY_SWEEP_ATTACK 0
+  - PROJECTILE 0.1
+  - FALL 0
+  - FIRE_TICK 0.2
+  - DROWNING 0
+  - SUFFOCATION 0
+  - CRAMMING 0
+  Skills:
+  - model{mid=ww2_tiger_i;usm=true;drive=true;ride=true;save=true;step=1} @self ~onSpawn
+  # the turret follows the driver's view sideways only
+  - lockmodelhead{mid=ww2_tiger_i;lockpitch=true;lockyaw=false} @self ~onSpawnOrLoad
+  # tracks and wheels turn while it moves
+  - defaultstate{mid=ww2_tiger_i;type=walk;state=drive;li=4;lo=4} @self ~onSpawnOrLoad
+  - skill{s=ww2_tiger_i_click} @trigger ~onInteract
+  - skill{s=ww2_tiger_i_fire} @self ~onSignal:WW2_FIRE
+  - skill{s=ww2_tiger_i_engine} @self ~onTimer:5
+  - skill{s=ww2_tanks_noise} @self ~onTimer:5
+  - dismountallmodel{mid=ww2_tiger_i} @self ~onDeath
+  - skill{s=ww2_wreck} @self ~onDeath

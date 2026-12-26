@@ -1,0 +1,146 @@
+# WW2 vehicles - artillery
+# Written by tools/export_configs.py. Safe to edit here; see server/README.md.
+
+ww2_flak_36_88mm:
+  Type: PIG
+  Display: '&f8.8 cm Flak 36'
+  Health: 250
+  Options:
+    MovementSpeed: 0
+    KnockbackResistance: 1
+    Despawn: PERSISTENT
+    Adult: true
+    Interactable: true
+    Silent: true
+    PreventOtherDrops: true
+    PreventLeashing: true
+  AIGoalSelectors:
+  - clear
+  AITargetSelectors:
+  - clear
+  DamageModifiers:
+  - ENTITY_ATTACK 0.1
+  - ENTITY_SWEEP_ATTACK 0
+  - PROJECTILE 0.1
+  - FALL 0
+  - FIRE_TICK 0.2
+  - DROWNING 0
+  - SUFFOCATION 0
+  - CRAMMING 0
+  Skills:
+  - model{mid=ww2_flak_36_88mm;usm=true;drive=true;ride=true;save=true;step=0.5} @self ~onSpawn
+  # the gun turns on its base with the gunner's view, sideways only
+  - lockmodelhead{mid=ww2_flak_36_88mm;lockpitch=true;lockyaw=false} @self ~onSpawnOrLoad
+  - skill{s=ww2_flak_36_88mm_click} @trigger ~onInteract
+  - skill{s=ww2_flak_36_88mm_fire} @self ~onSignal:WW2_FIRE
+  - skill{s=ww2_flak_36_88mm_engine} @self ~onTimer:5
+  - dismountallmodel{mid=ww2_flak_36_88mm} @self ~onDeath
+  - skill{s=ww2_wreck} @self ~onDeath
+
+ww2_m2a1_105mm_howitzer:
+  Type: PIG
+  Display: '&f105 mm Howitzer M2A1'
+  Health: 200
+  Options:
+    MovementSpeed: 0.05
+    KnockbackResistance: 1
+    Despawn: PERSISTENT
+    Adult: true
+    Interactable: true
+    Silent: true
+    PreventOtherDrops: true
+    PreventLeashing: true
+  AIGoalSelectors:
+  - clear
+  AITargetSelectors:
+  - clear
+  DamageModifiers:
+  - ENTITY_ATTACK 0.1
+  - ENTITY_SWEEP_ATTACK 0
+  - PROJECTILE 0.1
+  - FALL 0
+  - FIRE_TICK 0.2
+  - DROWNING 0
+  - SUFFOCATION 0
+  - CRAMMING 0
+  Skills:
+  - model{mid=ww2_m2a1_105mm_howitzer;usm=true;drive=true;ride=true;save=true;step=1} @self ~onSpawn
+  # wheels turn while the crew pushes it
+  - defaultstate{mid=ww2_m2a1_105mm_howitzer;type=walk;state=wheels_roll;li=4;lo=4} @self ~onSpawnOrLoad
+  - skill{s=ww2_m2a1_105mm_howitzer_click} @trigger ~onInteract
+  - skill{s=ww2_m2a1_105mm_howitzer_fire} @self ~onSignal:WW2_FIRE
+  - skill{s=ww2_m2a1_105mm_howitzer_engine} @self ~onTimer:5
+  - dismountallmodel{mid=ww2_m2a1_105mm_howitzer} @self ~onDeath
+  - skill{s=ww2_wreck} @self ~onDeath
+
+ww2_pak_40_75mm:
+  Type: PIG
+  Display: '&f7.5 cm Pak 40'
+  Health: 150
+  Options:
+    MovementSpeed: 0.06
+    KnockbackResistance: 1
+    Despawn: PERSISTENT
+    Adult: true
+    Interactable: true
+    Silent: true
+    PreventOtherDrops: true
+    PreventLeashing: true
+  AIGoalSelectors:
+  - clear
+  AITargetSelectors:
+  - clear
+  DamageModifiers:
+  - ENTITY_ATTACK 0.1
+  - ENTITY_SWEEP_ATTACK 0
+  - PROJECTILE 0.1
+  - FALL 0
+  - FIRE_TICK 0.2
+  - DROWNING 0
+  - SUFFOCATION 0
+  - CRAMMING 0
+  Skills:
+  - model{mid=ww2_pak_40_75mm;usm=true;drive=true;ride=true;save=true;step=1} @self ~onSpawn
+  # wheels turn while the crew pushes it
+  - defaultstate{mid=ww2_pak_40_75mm;type=walk;state=wheels_roll;li=4;lo=4} @self ~onSpawnOrLoad
+  - skill{s=ww2_pak_40_75mm_click} @trigger ~onInteract
+  - skill{s=ww2_pak_40_75mm_fire} @self ~onSignal:WW2_FIRE
+  - skill{s=ww2_pak_40_75mm_engine} @self ~onTimer:5
+  - dismountallmodel{mid=ww2_pak_40_75mm} @self ~onDeath
+  - skill{s=ww2_wreck} @self ~onDeath
+
+ww2_zis_3_76mm:
+  Type: PIG
+  Display: '&f76 mm ZiS-3'
+  Health: 150
+  Options:
+    MovementSpeed: 0.06
+    KnockbackResistance: 1
+    Despawn: PERSISTENT
+    Adult: true
+    Interactable: true
+    Silent: true
+    PreventOtherDrops: true
+    PreventLeashing: true
+  AIGoalSelectors:
+  - clear
+  AITargetSelectors:
+  - clear
+  DamageModifiers:
+  - ENTITY_ATTACK 0.1
+  - ENTITY_SWEEP_ATTACK 0
+  - PROJECTILE 0.1
+  - FALL 0
+  - FIRE_TICK 0.2
+  - DROWNING 0
+  - SUFFOCATION 0
+  - CRAMMING 0
+  Skills:
+  - model{mid=ww2_zis_3_76mm;usm=true;drive=true;ride=true;save=true;step=1} @self ~onSpawn
+  # wheels turn while the crew pushes it
+  - defaultstate{mid=ww2_zis_3_76mm;type=walk;state=wheels_roll;li=4;lo=4} @self ~onSpawnOrLoad
+  - skill{s=ww2_zis_3_76mm_click} @trigger ~onInteract
+  - skill{s=ww2_zis_3_76mm_fire} @self ~onSignal:WW2_FIRE
+  - skill{s=ww2_zis_3_76mm_engine} @self ~onTimer:5
+  - dismountallmodel{mid=ww2_zis_3_76mm} @self ~onDeath
+  - skill{s=ww2_wreck} @self ~onDeath

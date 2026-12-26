@@ -1,0 +1,218 @@
+# WW2 vehicles - artillery: skills
+# Written by tools/export_configs.py. Safe to edit here; see server/README.md.
+
+# ---- 8.8 cm Flak 36 ------------------------------------------------------------------
+
+ww2_flak_36_88mm_click:
+  Conditions:
+  - modelhasdriver false
+  TriggerConditions:
+  - drivingmodel false
+  - ridingmodel false
+  FailedConditionsSkill: ww2_flak_36_88mm_occupied
+  Skills:
+  - aura{auraName=ww2_boarding;d=20} @self
+  - mountmodel{mid=ww2_flak_36_88mm;m=walking;int=true} @trigger
+  - actionmessage{m="&f8.8 cm Flak 36&7 - right-click to fire, sneak to get out"} @trigger
+
+# the gunner's seat is taken: use a free crew seat. Somebody already driving: fire
+ww2_flak_36_88mm_occupied:
+  TriggerConditions:
+  - drivingmodel false
+  - ridingmodel false
+  FailedConditionsSkill: ww2_trigger_pulled
+  Skills:
+  - mountmodel{mid=ww2_flak_36_88mm;d=false;p=seat_gunner_elevation,seat_loader} @trigger
+
+ww2_flak_36_88mm_engine:
+  Conditions:
+  - modelhasdriver true
+  Skills:
+  - aura{auraName=ww2_crewed;d=10;onStart=ww2_flak_36_88mm_engine_on} @self
+ww2_flak_36_88mm_engine_on:
+  Skills:
+  - sound{s=block.iron_trapdoor.open;v=1;p=0.8} @self
+
+ww2_flak_36_88mm_fire:
+  Conditions:
+  - modelhasdriver true
+  - hasaura{aura=ww2_boarding} false
+  Cooldown: 5
+  OnCooldownSkill: ww2_reloading
+  Skills:
+  - state{mid=ww2_flak_36_88mm;s=fire;l=ONCE;pr=10} @self
+  - sudoskill{s=ww2_flak_36_88mm_shoot} @modeldriver
+  - sound{s=entity.generic.explode;v=5;p=0.7} @self
+  - sound{s=entity.firework_rocket.large_blast;v=5;p=0.5} @self
+  - particles{p=flame;a=20;hs=0.2;vs=0.2;s=0.08} @modelpart{mid=ww2_flak_36_88mm;pid=muzzle}
+  - particles{p=large_smoke;a=25;hs=0.4;vs=0.4;s=0.04} @modelpart{mid=ww2_flak_36_88mm;pid=muzzle}
+  - recoil{r=1;pitch=-2to-1} @modeldriver
+ww2_flak_36_88mm_shoot:
+  Skills:
+  - projectile{onTick=ww2_shell_trail;onEnd=ww2_flak_36_88mm_impact;v=90;i=1;mr=110;hR=0.6;vR=0.6;hp=true;hnp=true;ham=true;ti=4;syo=0.56;sfo=4.48} @Forward{f=80;uel=true}
+ww2_flak_36_88mm_impact:
+  Skills:
+  - skill{s=ww2_explosion} @origin
+  - damage{a=170} @EntitiesNearOrigin{r=3.5;targetself=false;targetplayers=true;targetanimals=true;targetcreatures=true;targetvillagers=true}
+
+# ---- 105 mm Howitzer M2A1 ------------------------------------------------------------
+
+ww2_m2a1_105mm_howitzer_click:
+  Conditions:
+  - modelhasdriver false
+  TriggerConditions:
+  - drivingmodel false
+  - ridingmodel false
+  FailedConditionsSkill: ww2_m2a1_105mm_howitzer_occupied
+  Skills:
+  - aura{auraName=ww2_boarding;d=20} @self
+  - mountmodel{mid=ww2_m2a1_105mm_howitzer;m=walking;int=true} @trigger
+  - actionmessage{m="&f105 mm Howitzer M2A1&7 - right-click to fire, sneak to get out"} @trigger
+
+# the gunner's seat is taken: use a free crew seat. Somebody already driving: fire
+ww2_m2a1_105mm_howitzer_occupied:
+  TriggerConditions:
+  - drivingmodel false
+  - ridingmodel false
+  FailedConditionsSkill: ww2_trigger_pulled
+  Skills:
+  - mountmodel{mid=ww2_m2a1_105mm_howitzer;d=false;p=seat_assistant_gunner} @trigger
+
+ww2_m2a1_105mm_howitzer_engine:
+  Conditions:
+  - modelhasdriver true
+  Skills:
+  - aura{auraName=ww2_crewed;d=10;onStart=ww2_m2a1_105mm_howitzer_engine_on} @self
+ww2_m2a1_105mm_howitzer_engine_on:
+  Skills:
+  - sound{s=block.iron_trapdoor.open;v=1;p=0.8} @self
+
+ww2_m2a1_105mm_howitzer_fire:
+  Conditions:
+  - modelhasdriver true
+  - hasaura{aura=ww2_boarding} false
+  Cooldown: 8
+  OnCooldownSkill: ww2_reloading
+  Skills:
+  - state{mid=ww2_m2a1_105mm_howitzer;s=fire;l=ONCE;pr=10} @self
+  - sudoskill{s=ww2_m2a1_105mm_howitzer_shoot} @modeldriver
+  - sound{s=entity.generic.explode;v=5;p=0.7} @self
+  - sound{s=entity.firework_rocket.large_blast;v=5;p=0.5} @self
+  - particles{p=flame;a=20;hs=0.2;vs=0.2;s=0.08} @modelpart{mid=ww2_m2a1_105mm_howitzer;pid=muzzle}
+  - particles{p=large_smoke;a=25;hs=0.4;vs=0.4;s=0.04} @modelpart{mid=ww2_m2a1_105mm_howitzer;pid=muzzle}
+  - recoil{r=1;pitch=-2to-1} @modeldriver
+ww2_m2a1_105mm_howitzer_shoot:
+  Skills:
+  - projectile{onTick=ww2_shell_trail;onEnd=ww2_m2a1_105mm_howitzer_impact;v=90;i=1;mr=110;hR=0.6;vR=0.6;hp=true;hnp=true;ham=true;ti=4;syo=0.77;sfo=4.21} @Forward{f=80;uel=true}
+ww2_m2a1_105mm_howitzer_impact:
+  Skills:
+  - skill{s=ww2_explosion} @origin
+  - damage{a=180} @EntitiesNearOrigin{r=5;targetself=false;targetplayers=true;targetanimals=true;targetcreatures=true;targetvillagers=true}
+
+# ---- 7.5 cm Pak 40 -------------------------------------------------------------------
+
+ww2_pak_40_75mm_click:
+  Conditions:
+  - modelhasdriver false
+  TriggerConditions:
+  - drivingmodel false
+  - ridingmodel false
+  FailedConditionsSkill: ww2_pak_40_75mm_occupied
+  Skills:
+  - aura{auraName=ww2_boarding;d=20} @self
+  - mountmodel{mid=ww2_pak_40_75mm;m=walking;int=true} @trigger
+  - actionmessage{m="&f7.5 cm Pak 40&7 - right-click to fire, sneak to get out"} @trigger
+
+# the gunner's seat is taken: use a free crew seat. Somebody already driving: fire
+ww2_pak_40_75mm_occupied:
+  TriggerConditions:
+  - drivingmodel false
+  - ridingmodel false
+  FailedConditionsSkill: ww2_trigger_pulled
+  Skills:
+  - mountmodel{mid=ww2_pak_40_75mm;d=false;p=seat_loader} @trigger
+
+ww2_pak_40_75mm_engine:
+  Conditions:
+  - modelhasdriver true
+  Skills:
+  - aura{auraName=ww2_crewed;d=10;onStart=ww2_pak_40_75mm_engine_on} @self
+ww2_pak_40_75mm_engine_on:
+  Skills:
+  - sound{s=block.iron_trapdoor.open;v=1;p=0.8} @self
+
+ww2_pak_40_75mm_fire:
+  Conditions:
+  - modelhasdriver true
+  - hasaura{aura=ww2_boarding} false
+  Cooldown: 5
+  OnCooldownSkill: ww2_reloading
+  Skills:
+  - state{mid=ww2_pak_40_75mm;s=fire;l=ONCE;pr=10} @self
+  - sudoskill{s=ww2_pak_40_75mm_shoot} @modeldriver
+  - sound{s=entity.generic.explode;v=5;p=0.7} @self
+  - sound{s=entity.firework_rocket.large_blast;v=5;p=0.5} @self
+  - particles{p=flame;a=20;hs=0.2;vs=0.2;s=0.08} @modelpart{mid=ww2_pak_40_75mm;pid=muzzle}
+  - particles{p=large_smoke;a=25;hs=0.4;vs=0.4;s=0.04} @modelpart{mid=ww2_pak_40_75mm;pid=muzzle}
+  - recoil{r=1;pitch=-2to-1} @modeldriver
+ww2_pak_40_75mm_shoot:
+  Skills:
+  - projectile{onTick=ww2_shell_trail;onEnd=ww2_pak_40_75mm_impact;v=90;i=1;mr=110;hR=0.6;vR=0.6;hp=true;hnp=true;ham=true;ti=4;syo=0.54;sfo=4.26} @Forward{f=80;uel=true}
+ww2_pak_40_75mm_impact:
+  Skills:
+  - skill{s=ww2_explosion} @origin
+  - damage{a=140} @EntitiesNearOrigin{r=2.5;targetself=false;targetplayers=true;targetanimals=true;targetcreatures=true;targetvillagers=true}
+
+# ---- 76 mm ZiS-3 ---------------------------------------------------------------------
+
+ww2_zis_3_76mm_click:
+  Conditions:
+  - modelhasdriver false
+  TriggerConditions:
+  - drivingmodel false
+  - ridingmodel false
+  FailedConditionsSkill: ww2_zis_3_76mm_occupied
+  Skills:
+  - aura{auraName=ww2_boarding;d=20} @self
+  - mountmodel{mid=ww2_zis_3_76mm;m=walking;int=true} @trigger
+  - actionmessage{m="&f76 mm ZiS-3&7 - right-click to fire, sneak to get out"} @trigger
+
+# the gunner's seat is taken: use a free crew seat. Somebody already driving: fire
+ww2_zis_3_76mm_occupied:
+  TriggerConditions:
+  - drivingmodel false
+  - ridingmodel false
+  FailedConditionsSkill: ww2_trigger_pulled
+  Skills:
+  - mountmodel{mid=ww2_zis_3_76mm;d=false;p=seat_loader} @trigger
+
+ww2_zis_3_76mm_engine:
+  Conditions:
+  - modelhasdriver true
+  Skills:
+  - aura{auraName=ww2_crewed;d=10;onStart=ww2_zis_3_76mm_engine_on} @self
+ww2_zis_3_76mm_engine_on:
+  Skills:
+  - sound{s=block.iron_trapdoor.open;v=1;p=0.8} @self
+
+ww2_zis_3_76mm_fire:
+  Conditions:
+  - modelhasdriver true
+  - hasaura{aura=ww2_boarding} false
+  Cooldown: 4
+  OnCooldownSkill: ww2_reloading
+  Skills:
+  - state{mid=ww2_zis_3_76mm;s=fire;l=ONCE;pr=10} @self
+  - sudoskill{s=ww2_zis_3_76mm_shoot} @modeldriver
+  - sound{s=entity.generic.explode;v=5;p=0.7} @self
+  - sound{s=entity.firework_rocket.large_blast;v=5;p=0.5} @self
+  - particles{p=flame;a=20;hs=0.2;vs=0.2;s=0.08} @modelpart{mid=ww2_zis_3_76mm;pid=muzzle}
+  - particles{p=large_smoke;a=25;hs=0.4;vs=0.4;s=0.04} @modelpart{mid=ww2_zis_3_76mm;pid=muzzle}
+  - recoil{r=1;pitch=-2to-1} @modeldriver
+ww2_zis_3_76mm_shoot:
+  Skills:
+  - projectile{onTick=ww2_shell_trail;onEnd=ww2_zis_3_76mm_impact;v=90;i=1;mr=110;hR=0.6;vR=0.6;hp=true;hnp=true;ham=true;ti=4;syo=0.55;sfo=3.49} @Forward{f=80;uel=true}
+ww2_zis_3_76mm_impact:
+  Skills:
+  - skill{s=ww2_explosion} @origin
+  - damage{a=120} @EntitiesNearOrigin{r=3;targetself=false;targetplayers=true;targetanimals=true;targetcreatures=true;targetvillagers=true}

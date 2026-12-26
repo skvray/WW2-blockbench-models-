@@ -1,0 +1,432 @@
+# WW2 vehicles - fighters: skills
+# Written by tools/export_configs.py. Safe to edit here; see server/README.md.
+
+# ---- A6M5 Zero -----------------------------------------------------------------------
+
+ww2_a6m5_zero_click:
+  Conditions:
+  - modelhasdriver false
+  TriggerConditions:
+  - drivingmodel false
+  - ridingmodel false
+  FailedConditionsSkill: ww2_a6m5_zero_occupied
+  Skills:
+  - aura{auraName=ww2_boarding;d=20} @self
+  - mountmodel{mid=ww2_a6m5_zero;m=flying;int=true} @trigger
+  - actionmessage{m="&fA6M5 Zero&7 - right-click to fire, sneak to descend, and to get out once landed"} @trigger
+
+# single-seater: only a player who is driving something can fire
+ww2_a6m5_zero_occupied:
+  Skills:
+  - skill{s=ww2_trigger_pulled} @trigger
+
+ww2_a6m5_zero_engine:
+  Conditions:
+  - modelhasdriver true
+  Skills:
+  - aura{auraName=ww2_crewed;d=10;onStart=ww2_a6m5_zero_engine_on;onEnd=ww2_a6m5_zero_engine_off} @self
+ww2_a6m5_zero_engine_on:
+  Skills:
+  - state{mid=ww2_a6m5_zero;s=propeller;l=LOOP;pr=2;li=10;lo=10} @self
+  - sound{s=entity.firework_rocket.launch;v=1;p=0.5} @self
+
+ww2_a6m5_zero_engine_off:
+  Skills:
+  - state{mid=ww2_a6m5_zero;s=propeller;r=true;pr=2} @self
+
+# wheels up more than 5 blocks above the ground, down again when lower
+ww2_a6m5_zero_airborne:
+  Conditions:
+  - modelhasdriver true
+  - altitude{h=>5;mH=256} true
+  Skills:
+  - aura{auraName=ww2_airborne;d=10;onStart=ww2_a6m5_zero_gear_up;onEnd=ww2_a6m5_zero_gear_down} @self
+ww2_a6m5_zero_gear_up:
+  Skills:
+  - state{mid=ww2_a6m5_zero;s=gear_retract;l=HOLD;pr=3} @self
+  - sound{s=block.piston.contract;v=1;p=0.6} @self
+ww2_a6m5_zero_gear_down:
+  Skills:
+  - state{mid=ww2_a6m5_zero;s=gear_retract;r=true;pr=3;i=true} @self
+  - state{mid=ww2_a6m5_zero;s=gear_extend;l=ONCE;pr=3} @self
+  - sound{s=block.piston.extend;v=1;p=0.6} @self
+
+ww2_a6m5_zero_fire:
+  Conditions:
+  - modelhasdriver true
+  - hasaura{aura=ww2_boarding} false
+  Cooldown: 1
+  Skills:
+  - sudoskill{s=ww2_a6m5_zero_shoot} @modeldriver
+  - sound{s=entity.firework_rocket.blast;v=3;p=0.7;repeat=5;repeatInterval=2} @self
+  - particles{p=flame;a=2;hs=0.05;vs=0.05;s=0.02;repeat=5;repeatInterval=2} @modelpart{mid=ww2_a6m5_zero;pid=muzzle_cowl_left}
+  - particles{p=flame;a=2;hs=0.05;vs=0.05;s=0.02;repeat=5;repeatInterval=2} @modelpart{mid=ww2_a6m5_zero;pid=muzzle_cowl_right}
+  - particles{p=flame;a=2;hs=0.05;vs=0.05;s=0.02;repeat=5;repeatInterval=2} @modelpart{mid=ww2_a6m5_zero;pid=muzzle_cannon_left}
+  - particles{p=flame;a=2;hs=0.05;vs=0.05;s=0.02;repeat=5;repeatInterval=2} @modelpart{mid=ww2_a6m5_zero;pid=muzzle_cannon_right}
+ww2_a6m5_zero_shoot:
+  Skills:
+  - projectile{onTick=ww2_tracer;onHit=ww2_a6m5_zero_hit;onEnd=ww2_bullet_end;v=90;i=1;mr=90;hR=0.6;vR=0.6;hp=true;hnp=true;ham=true;ti=3;syo=0.97;sfo=4.16;sso=0;eso=0;repeat=5;repeatInterval=2} @Forward{f=60;uel=true}
+  - projectile{onTick=ww2_tracer;onHit=ww2_a6m5_zero_hit;onEnd=ww2_bullet_end;v=90;i=1;mr=90;hR=0.6;vR=0.6;hp=true;hnp=true;ham=true;ti=3;syo=-0.08;sfo=4.16;sso=-2.35;eso=0;repeat=5;repeatInterval=2} @Forward{f=60;uel=true}
+  - projectile{onTick=ww2_tracer;onHit=ww2_a6m5_zero_hit;onEnd=ww2_bullet_end;v=90;i=1;mr=90;hR=0.6;vR=0.6;hp=true;hnp=true;ham=true;ti=3;syo=-0.08;sfo=4.16;sso=2.35;eso=0;repeat=5;repeatInterval=2} @Forward{f=60;uel=true}
+ww2_a6m5_zero_hit:
+  Skills:
+  - damage{a=3.9;pi=true}
+
+# ---- Bf 109 G-6 ----------------------------------------------------------------------
+
+ww2_bf109_g6_click:
+  Conditions:
+  - modelhasdriver false
+  TriggerConditions:
+  - drivingmodel false
+  - ridingmodel false
+  FailedConditionsSkill: ww2_bf109_g6_occupied
+  Skills:
+  - aura{auraName=ww2_boarding;d=20} @self
+  - mountmodel{mid=ww2_bf109_g6;m=flying;int=true} @trigger
+  - actionmessage{m="&fBf 109 G-6&7 - right-click to fire, sneak to descend, and to get out once landed"} @trigger
+
+# single-seater: only a player who is driving something can fire
+ww2_bf109_g6_occupied:
+  Skills:
+  - skill{s=ww2_trigger_pulled} @trigger
+
+ww2_bf109_g6_engine:
+  Conditions:
+  - modelhasdriver true
+  Skills:
+  - aura{auraName=ww2_crewed;d=10;onStart=ww2_bf109_g6_engine_on;onEnd=ww2_bf109_g6_engine_off} @self
+ww2_bf109_g6_engine_on:
+  Skills:
+  - state{mid=ww2_bf109_g6;s=propeller;l=LOOP;pr=2;li=10;lo=10} @self
+  - sound{s=entity.firework_rocket.launch;v=1;p=0.5} @self
+
+ww2_bf109_g6_engine_off:
+  Skills:
+  - state{mid=ww2_bf109_g6;s=propeller;r=true;pr=2} @self
+
+# wheels up more than 5 blocks above the ground, down again when lower
+ww2_bf109_g6_airborne:
+  Conditions:
+  - modelhasdriver true
+  - altitude{h=>5;mH=256} true
+  Skills:
+  - aura{auraName=ww2_airborne;d=10;onStart=ww2_bf109_g6_gear_up;onEnd=ww2_bf109_g6_gear_down} @self
+ww2_bf109_g6_gear_up:
+  Skills:
+  - state{mid=ww2_bf109_g6;s=gear_retract;l=HOLD;pr=3} @self
+  - sound{s=block.piston.contract;v=1;p=0.6} @self
+ww2_bf109_g6_gear_down:
+  Skills:
+  - state{mid=ww2_bf109_g6;s=gear_retract;r=true;pr=3;i=true} @self
+  - state{mid=ww2_bf109_g6;s=gear_extend;l=ONCE;pr=3} @self
+  - sound{s=block.piston.extend;v=1;p=0.6} @self
+
+ww2_bf109_g6_fire:
+  Conditions:
+  - modelhasdriver true
+  - hasaura{aura=ww2_boarding} false
+  Cooldown: 1
+  Skills:
+  - sudoskill{s=ww2_bf109_g6_shoot} @modeldriver
+  - sound{s=entity.firework_rocket.blast;v=3;p=0.7;repeat=5;repeatInterval=2} @self
+  - particles{p=flame;a=2;hs=0.05;vs=0.05;s=0.02;repeat=5;repeatInterval=2} @modelpart{mid=ww2_bf109_g6;pid=muzzle_cowl_left}
+  - particles{p=flame;a=2;hs=0.05;vs=0.05;s=0.02;repeat=5;repeatInterval=2} @modelpart{mid=ww2_bf109_g6;pid=muzzle_cowl_right}
+  - particles{p=flame;a=2;hs=0.05;vs=0.05;s=0.02;repeat=5;repeatInterval=2} @modelpart{mid=ww2_bf109_g6;pid=muzzle_hub_cannon}
+ww2_bf109_g6_shoot:
+  Skills:
+  - projectile{onTick=ww2_tracer;onHit=ww2_bf109_g6_hit;onEnd=ww2_bullet_end;v=90;i=1;mr=90;hR=0.6;vR=0.6;hp=true;hnp=true;ham=true;ti=3;syo=0.86;sfo=4.12;sso=0;eso=0;repeat=5;repeatInterval=2} @Forward{f=60;uel=true}
+ww2_bf109_g6_hit:
+  Skills:
+  - damage{a=11.7;pi=true}
+
+# ---- Fw 190 A-8 ----------------------------------------------------------------------
+
+ww2_fw190_a8_click:
+  Conditions:
+  - modelhasdriver false
+  TriggerConditions:
+  - drivingmodel false
+  - ridingmodel false
+  FailedConditionsSkill: ww2_fw190_a8_occupied
+  Skills:
+  - aura{auraName=ww2_boarding;d=20} @self
+  - mountmodel{mid=ww2_fw190_a8;m=flying;int=true} @trigger
+  - actionmessage{m="&fFw 190 A-8&7 - right-click to fire, sneak to descend, and to get out once landed"} @trigger
+
+# single-seater: only a player who is driving something can fire
+ww2_fw190_a8_occupied:
+  Skills:
+  - skill{s=ww2_trigger_pulled} @trigger
+
+ww2_fw190_a8_engine:
+  Conditions:
+  - modelhasdriver true
+  Skills:
+  - aura{auraName=ww2_crewed;d=10;onStart=ww2_fw190_a8_engine_on;onEnd=ww2_fw190_a8_engine_off} @self
+ww2_fw190_a8_engine_on:
+  Skills:
+  - state{mid=ww2_fw190_a8;s=propeller;l=LOOP;pr=2;li=10;lo=10} @self
+  - sound{s=entity.firework_rocket.launch;v=1;p=0.5} @self
+
+ww2_fw190_a8_engine_off:
+  Skills:
+  - state{mid=ww2_fw190_a8;s=propeller;r=true;pr=2} @self
+
+# wheels up more than 5 blocks above the ground, down again when lower
+ww2_fw190_a8_airborne:
+  Conditions:
+  - modelhasdriver true
+  - altitude{h=>5;mH=256} true
+  Skills:
+  - aura{auraName=ww2_airborne;d=10;onStart=ww2_fw190_a8_gear_up;onEnd=ww2_fw190_a8_gear_down} @self
+ww2_fw190_a8_gear_up:
+  Skills:
+  - state{mid=ww2_fw190_a8;s=gear_retract;l=HOLD;pr=3} @self
+  - sound{s=block.piston.contract;v=1;p=0.6} @self
+ww2_fw190_a8_gear_down:
+  Skills:
+  - state{mid=ww2_fw190_a8;s=gear_retract;r=true;pr=3;i=true} @self
+  - state{mid=ww2_fw190_a8;s=gear_extend;l=ONCE;pr=3} @self
+  - sound{s=block.piston.extend;v=1;p=0.6} @self
+
+ww2_fw190_a8_fire:
+  Conditions:
+  - modelhasdriver true
+  - hasaura{aura=ww2_boarding} false
+  Cooldown: 1
+  Skills:
+  - sudoskill{s=ww2_fw190_a8_shoot} @modeldriver
+  - sound{s=entity.firework_rocket.blast;v=3;p=0.7;repeat=5;repeatInterval=2} @self
+  - particles{p=flame;a=2;hs=0.05;vs=0.05;s=0.02;repeat=5;repeatInterval=2} @modelpart{mid=ww2_fw190_a8;pid=muzzle_cowl_left}
+  - particles{p=flame;a=2;hs=0.05;vs=0.05;s=0.02;repeat=5;repeatInterval=2} @modelpart{mid=ww2_fw190_a8;pid=muzzle_cowl_right}
+  - particles{p=flame;a=2;hs=0.05;vs=0.05;s=0.02;repeat=5;repeatInterval=2} @modelpart{mid=ww2_fw190_a8;pid=muzzle_root_cannon_left}
+  - particles{p=flame;a=2;hs=0.05;vs=0.05;s=0.02;repeat=5;repeatInterval=2} @modelpart{mid=ww2_fw190_a8;pid=muzzle_outer_cannon_left}
+  - particles{p=flame;a=2;hs=0.05;vs=0.05;s=0.02;repeat=5;repeatInterval=2} @modelpart{mid=ww2_fw190_a8;pid=muzzle_root_cannon_right}
+  - particles{p=flame;a=2;hs=0.05;vs=0.05;s=0.02;repeat=5;repeatInterval=2} @modelpart{mid=ww2_fw190_a8;pid=muzzle_outer_cannon_right}
+ww2_fw190_a8_shoot:
+  Skills:
+  - projectile{onTick=ww2_tracer;onHit=ww2_fw190_a8_hit;onEnd=ww2_bullet_end;v=90;i=1;mr=90;hR=0.6;vR=0.6;hp=true;hnp=true;ham=true;ti=3;syo=1.01;sfo=4.12;sso=0;eso=0;repeat=5;repeatInterval=2} @Forward{f=60;uel=true}
+  - projectile{onTick=ww2_tracer;onHit=ww2_fw190_a8_hit;onEnd=ww2_bullet_end;v=90;i=1;mr=90;hR=0.6;vR=0.6;hp=true;hnp=true;ham=true;ti=3;syo=-0.33;sfo=4.12;sso=-0.76;eso=0;repeat=5;repeatInterval=2} @Forward{f=60;uel=true}
+  - projectile{onTick=ww2_tracer;onHit=ww2_fw190_a8_hit;onEnd=ww2_bullet_end;v=90;i=1;mr=90;hR=0.6;vR=0.6;hp=true;hnp=true;ham=true;ti=3;syo=-0.2;sfo=4.12;sso=-2.06;eso=0;repeat=5;repeatInterval=2} @Forward{f=60;uel=true}
+  - projectile{onTick=ww2_tracer;onHit=ww2_fw190_a8_hit;onEnd=ww2_bullet_end;v=90;i=1;mr=90;hR=0.6;vR=0.6;hp=true;hnp=true;ham=true;ti=3;syo=-0.33;sfo=4.12;sso=0.76;eso=0;repeat=5;repeatInterval=2} @Forward{f=60;uel=true}
+  - projectile{onTick=ww2_tracer;onHit=ww2_fw190_a8_hit;onEnd=ww2_bullet_end;v=90;i=1;mr=90;hR=0.6;vR=0.6;hp=true;hnp=true;ham=true;ti=3;syo=-0.2;sfo=4.12;sso=2.06;eso=0;repeat=5;repeatInterval=2} @Forward{f=60;uel=true}
+ww2_fw190_a8_hit:
+  Skills:
+  - damage{a=3.3;pi=true}
+
+# ---- P-51D Mustang -------------------------------------------------------------------
+
+ww2_p51d_mustang_click:
+  Conditions:
+  - modelhasdriver false
+  TriggerConditions:
+  - drivingmodel false
+  - ridingmodel false
+  FailedConditionsSkill: ww2_p51d_mustang_occupied
+  Skills:
+  - aura{auraName=ww2_boarding;d=20} @self
+  - mountmodel{mid=ww2_p51d_mustang;m=flying;int=true} @trigger
+  - actionmessage{m="&fP-51D Mustang&7 - right-click to fire, sneak to descend, and to get out once landed"} @trigger
+
+# single-seater: only a player who is driving something can fire
+ww2_p51d_mustang_occupied:
+  Skills:
+  - skill{s=ww2_trigger_pulled} @trigger
+
+ww2_p51d_mustang_engine:
+  Conditions:
+  - modelhasdriver true
+  Skills:
+  - aura{auraName=ww2_crewed;d=10;onStart=ww2_p51d_mustang_engine_on;onEnd=ww2_p51d_mustang_engine_off} @self
+ww2_p51d_mustang_engine_on:
+  Skills:
+  - state{mid=ww2_p51d_mustang;s=propeller;l=LOOP;pr=2;li=10;lo=10} @self
+  - sound{s=entity.firework_rocket.launch;v=1;p=0.5} @self
+
+ww2_p51d_mustang_engine_off:
+  Skills:
+  - state{mid=ww2_p51d_mustang;s=propeller;r=true;pr=2} @self
+
+# wheels up more than 5 blocks above the ground, down again when lower
+ww2_p51d_mustang_airborne:
+  Conditions:
+  - modelhasdriver true
+  - altitude{h=>5;mH=256} true
+  Skills:
+  - aura{auraName=ww2_airborne;d=10;onStart=ww2_p51d_mustang_gear_up;onEnd=ww2_p51d_mustang_gear_down} @self
+ww2_p51d_mustang_gear_up:
+  Skills:
+  - state{mid=ww2_p51d_mustang;s=gear_retract;l=HOLD;pr=3} @self
+  - sound{s=block.piston.contract;v=1;p=0.6} @self
+ww2_p51d_mustang_gear_down:
+  Skills:
+  - state{mid=ww2_p51d_mustang;s=gear_retract;r=true;pr=3;i=true} @self
+  - state{mid=ww2_p51d_mustang;s=gear_extend;l=ONCE;pr=3} @self
+  - sound{s=block.piston.extend;v=1;p=0.6} @self
+
+ww2_p51d_mustang_fire:
+  Conditions:
+  - modelhasdriver true
+  - hasaura{aura=ww2_boarding} false
+  Cooldown: 1
+  Skills:
+  - sudoskill{s=ww2_p51d_mustang_shoot} @modeldriver
+  - sound{s=entity.firework_rocket.blast;v=3;p=0.7;repeat=5;repeatInterval=2} @self
+  - particles{p=flame;a=2;hs=0.05;vs=0.05;s=0.02;repeat=5;repeatInterval=2} @modelpart{mid=ww2_p51d_mustang;pid=muzzle_mg1_left}
+  - particles{p=flame;a=2;hs=0.05;vs=0.05;s=0.02;repeat=5;repeatInterval=2} @modelpart{mid=ww2_p51d_mustang;pid=muzzle_mg2_left}
+  - particles{p=flame;a=2;hs=0.05;vs=0.05;s=0.02;repeat=5;repeatInterval=2} @modelpart{mid=ww2_p51d_mustang;pid=muzzle_mg3_left}
+  - particles{p=flame;a=2;hs=0.05;vs=0.05;s=0.02;repeat=5;repeatInterval=2} @modelpart{mid=ww2_p51d_mustang;pid=muzzle_mg1_right}
+  - particles{p=flame;a=2;hs=0.05;vs=0.05;s=0.02;repeat=5;repeatInterval=2} @modelpart{mid=ww2_p51d_mustang;pid=muzzle_mg2_right}
+  - particles{p=flame;a=2;hs=0.05;vs=0.05;s=0.02;repeat=5;repeatInterval=2} @modelpart{mid=ww2_p51d_mustang;pid=muzzle_mg3_right}
+ww2_p51d_mustang_shoot:
+  Skills:
+  - projectile{onTick=ww2_tracer;onHit=ww2_p51d_mustang_hit;onEnd=ww2_bullet_end;v=90;i=1;mr=90;hR=0.6;vR=0.6;hp=true;hnp=true;ham=true;ti=3;syo=-0.09;sfo=4.1;sso=-2.37;eso=0;repeat=5;repeatInterval=2} @Forward{f=60;uel=true}
+  - projectile{onTick=ww2_tracer;onHit=ww2_p51d_mustang_hit;onEnd=ww2_bullet_end;v=90;i=1;mr=90;hR=0.6;vR=0.6;hp=true;hnp=true;ham=true;ti=3;syo=-0.07;sfo=4.1;sso=-2.71;eso=0;repeat=5;repeatInterval=2} @Forward{f=60;uel=true}
+  - projectile{onTick=ww2_tracer;onHit=ww2_p51d_mustang_hit;onEnd=ww2_bullet_end;v=90;i=1;mr=90;hR=0.6;vR=0.6;hp=true;hnp=true;ham=true;ti=3;syo=-0.09;sfo=4.1;sso=2.37;eso=0;repeat=5;repeatInterval=2} @Forward{f=60;uel=true}
+  - projectile{onTick=ww2_tracer;onHit=ww2_p51d_mustang_hit;onEnd=ww2_bullet_end;v=90;i=1;mr=90;hR=0.6;vR=0.6;hp=true;hnp=true;ham=true;ti=3;syo=-0.07;sfo=4.1;sso=2.71;eso=0;repeat=5;repeatInterval=2} @Forward{f=60;uel=true}
+ww2_p51d_mustang_hit:
+  Skills:
+  - damage{a=2.9;pi=true}
+
+# ---- Spitfire Mk IX ------------------------------------------------------------------
+
+ww2_spitfire_mk9_click:
+  Conditions:
+  - modelhasdriver false
+  TriggerConditions:
+  - drivingmodel false
+  - ridingmodel false
+  FailedConditionsSkill: ww2_spitfire_mk9_occupied
+  Skills:
+  - aura{auraName=ww2_boarding;d=20} @self
+  - mountmodel{mid=ww2_spitfire_mk9;m=flying;int=true} @trigger
+  - actionmessage{m="&fSpitfire Mk IX&7 - right-click to fire, sneak to descend, and to get out once landed"} @trigger
+
+# single-seater: only a player who is driving something can fire
+ww2_spitfire_mk9_occupied:
+  Skills:
+  - skill{s=ww2_trigger_pulled} @trigger
+
+ww2_spitfire_mk9_engine:
+  Conditions:
+  - modelhasdriver true
+  Skills:
+  - aura{auraName=ww2_crewed;d=10;onStart=ww2_spitfire_mk9_engine_on;onEnd=ww2_spitfire_mk9_engine_off} @self
+ww2_spitfire_mk9_engine_on:
+  Skills:
+  - state{mid=ww2_spitfire_mk9;s=propeller;l=LOOP;pr=2;li=10;lo=10} @self
+  - sound{s=entity.firework_rocket.launch;v=1;p=0.5} @self
+
+ww2_spitfire_mk9_engine_off:
+  Skills:
+  - state{mid=ww2_spitfire_mk9;s=propeller;r=true;pr=2} @self
+
+# wheels up more than 5 blocks above the ground, down again when lower
+ww2_spitfire_mk9_airborne:
+  Conditions:
+  - modelhasdriver true
+  - altitude{h=>5;mH=256} true
+  Skills:
+  - aura{auraName=ww2_airborne;d=10;onStart=ww2_spitfire_mk9_gear_up;onEnd=ww2_spitfire_mk9_gear_down} @self
+ww2_spitfire_mk9_gear_up:
+  Skills:
+  - state{mid=ww2_spitfire_mk9;s=gear_retract;l=HOLD;pr=3} @self
+  - sound{s=block.piston.contract;v=1;p=0.6} @self
+ww2_spitfire_mk9_gear_down:
+  Skills:
+  - state{mid=ww2_spitfire_mk9;s=gear_retract;r=true;pr=3;i=true} @self
+  - state{mid=ww2_spitfire_mk9;s=gear_extend;l=ONCE;pr=3} @self
+  - sound{s=block.piston.extend;v=1;p=0.6} @self
+
+ww2_spitfire_mk9_fire:
+  Conditions:
+  - modelhasdriver true
+  - hasaura{aura=ww2_boarding} false
+  Cooldown: 1
+  Skills:
+  - sudoskill{s=ww2_spitfire_mk9_shoot} @modeldriver
+  - sound{s=entity.firework_rocket.blast;v=3;p=0.7;repeat=5;repeatInterval=2} @self
+  - particles{p=flame;a=2;hs=0.05;vs=0.05;s=0.02;repeat=5;repeatInterval=2} @modelpart{mid=ww2_spitfire_mk9;pid=muzzle_cannon_left}
+  - particles{p=flame;a=2;hs=0.05;vs=0.05;s=0.02;repeat=5;repeatInterval=2} @modelpart{mid=ww2_spitfire_mk9;pid=muzzle_mg1_left}
+  - particles{p=flame;a=2;hs=0.05;vs=0.05;s=0.02;repeat=5;repeatInterval=2} @modelpart{mid=ww2_spitfire_mk9;pid=muzzle_mg2_left}
+  - particles{p=flame;a=2;hs=0.05;vs=0.05;s=0.02;repeat=5;repeatInterval=2} @modelpart{mid=ww2_spitfire_mk9;pid=muzzle_cannon_right}
+  - particles{p=flame;a=2;hs=0.05;vs=0.05;s=0.02;repeat=5;repeatInterval=2} @modelpart{mid=ww2_spitfire_mk9;pid=muzzle_mg1_right}
+  - particles{p=flame;a=2;hs=0.05;vs=0.05;s=0.02;repeat=5;repeatInterval=2} @modelpart{mid=ww2_spitfire_mk9;pid=muzzle_mg2_right}
+ww2_spitfire_mk9_shoot:
+  Skills:
+  - projectile{onTick=ww2_tracer;onHit=ww2_spitfire_mk9_hit;onEnd=ww2_bullet_end;v=90;i=1;mr=90;hR=0.6;vR=0.6;hp=true;hnp=true;ham=true;ti=3;syo=-0.02;sfo=4.15;sso=-1.96;eso=0;repeat=5;repeatInterval=2} @Forward{f=60;uel=true}
+  - projectile{onTick=ww2_tracer;onHit=ww2_spitfire_mk9_hit;onEnd=ww2_bullet_end;v=90;i=1;mr=90;hR=0.6;vR=0.6;hp=true;hnp=true;ham=true;ti=3;syo=-0.03;sfo=4.15;sso=-2.9;eso=0;repeat=5;repeatInterval=2} @Forward{f=60;uel=true}
+  - projectile{onTick=ww2_tracer;onHit=ww2_spitfire_mk9_hit;onEnd=ww2_bullet_end;v=90;i=1;mr=90;hR=0.6;vR=0.6;hp=true;hnp=true;ham=true;ti=3;syo=-0.02;sfo=4.15;sso=1.96;eso=0;repeat=5;repeatInterval=2} @Forward{f=60;uel=true}
+  - projectile{onTick=ww2_tracer;onHit=ww2_spitfire_mk9_hit;onEnd=ww2_bullet_end;v=90;i=1;mr=90;hR=0.6;vR=0.6;hp=true;hnp=true;ham=true;ti=3;syo=-0.03;sfo=4.15;sso=2.9;eso=0;repeat=5;repeatInterval=2} @Forward{f=60;uel=true}
+ww2_spitfire_mk9_hit:
+  Skills:
+  - damage{a=3.3;pi=true}
+
+# ---- Yak-3 ---------------------------------------------------------------------------
+
+ww2_yak3_click:
+  Conditions:
+  - modelhasdriver false
+  TriggerConditions:
+  - drivingmodel false
+  - ridingmodel false
+  FailedConditionsSkill: ww2_yak3_occupied
+  Skills:
+  - aura{auraName=ww2_boarding;d=20} @self
+  - mountmodel{mid=ww2_yak3;m=flying;int=true} @trigger
+  - actionmessage{m="&fYak-3&7 - right-click to fire, sneak to descend, and to get out once landed"} @trigger
+
+# single-seater: only a player who is driving something can fire
+ww2_yak3_occupied:
+  Skills:
+  - skill{s=ww2_trigger_pulled} @trigger
+
+ww2_yak3_engine:
+  Conditions:
+  - modelhasdriver true
+  Skills:
+  - aura{auraName=ww2_crewed;d=10;onStart=ww2_yak3_engine_on;onEnd=ww2_yak3_engine_off} @self
+ww2_yak3_engine_on:
+  Skills:
+  - state{mid=ww2_yak3;s=propeller;l=LOOP;pr=2;li=10;lo=10} @self
+  - sound{s=entity.firework_rocket.launch;v=1;p=0.5} @self
+
+ww2_yak3_engine_off:
+  Skills:
+  - state{mid=ww2_yak3;s=propeller;r=true;pr=2} @self
+
+# wheels up more than 5 blocks above the ground, down again when lower
+ww2_yak3_airborne:
+  Conditions:
+  - modelhasdriver true
+  - altitude{h=>5;mH=256} true
+  Skills:
+  - aura{auraName=ww2_airborne;d=10;onStart=ww2_yak3_gear_up;onEnd=ww2_yak3_gear_down} @self
+ww2_yak3_gear_up:
+  Skills:
+  - state{mid=ww2_yak3;s=gear_retract;l=HOLD;pr=3} @self
+  - sound{s=block.piston.contract;v=1;p=0.6} @self
+ww2_yak3_gear_down:
+  Skills:
+  - state{mid=ww2_yak3;s=gear_retract;r=true;pr=3;i=true} @self
+  - state{mid=ww2_yak3;s=gear_extend;l=ONCE;pr=3} @self
+  - sound{s=block.piston.extend;v=1;p=0.6} @self
+
+ww2_yak3_fire:
+  Conditions:
+  - modelhasdriver true
+  - hasaura{aura=ww2_boarding} false
+  Cooldown: 1
+  Skills:
+  - sudoskill{s=ww2_yak3_shoot} @modeldriver
+  - sound{s=entity.firework_rocket.blast;v=3;p=0.7;repeat=5;repeatInterval=2} @self
+  - particles{p=flame;a=2;hs=0.05;vs=0.05;s=0.02;repeat=5;repeatInterval=2} @modelpart{mid=ww2_yak3;pid=muzzle_cowl_left}
+  - particles{p=flame;a=2;hs=0.05;vs=0.05;s=0.02;repeat=5;repeatInterval=2} @modelpart{mid=ww2_yak3;pid=muzzle_cowl_right}
+  - particles{p=flame;a=2;hs=0.05;vs=0.05;s=0.02;repeat=5;repeatInterval=2} @modelpart{mid=ww2_yak3;pid=muzzle_hub_cannon}
+ww2_yak3_shoot:
+  Skills:
+  - projectile{onTick=ww2_tracer;onHit=ww2_yak3_hit;onEnd=ww2_bullet_end;v=90;i=1;mr=90;hR=0.6;vR=0.6;hp=true;hnp=true;ham=true;ti=3;syo=0.84;sfo=4.1;sso=0;eso=0;repeat=5;repeatInterval=2} @Forward{f=60;uel=true}
+ww2_yak3_hit:
+  Skills:
+  - damage{a=11.7;pi=true}
